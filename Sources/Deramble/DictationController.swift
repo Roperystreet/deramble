@@ -17,6 +17,8 @@ final class DictationController {
     private var context: Task<DictationContext, Never>?
     /// Why the last cleanup didn't happen. Nil when it worked.
     private(set) var cleanupProblem: String?
+    /// The pill mentions a missing key or a new problem once, not after every dictation.
+    private var reportedCleanup: String?
     private var isRecording = false
     private var isWaitingForText = false
     /// Utterances are pasted in the order they were spoken, one at a time.
@@ -276,6 +278,7 @@ final class DictationController {
             lastText = text
             if !isRecording { pill.hide() }
             reportMistakes()
+            reportCleanup()
             // Timings only. What was said is never logged.
             log.info(
                 """
@@ -305,7 +308,10 @@ final class DictationController {
             bundleID: context.bundleID, windowTitle: context.windowTitle, overrides: files.appModes)
         guard settings.cleanup, mode != .raw else { return speech }
         guard SpokenCues.needsModel(speech) else { return QuickTidy.apply(to: speech) }
-        guard let key = settings.apiKey else { return speech }
+        guard let key = settings.apiKey else {
+            cleanupProblem = "No API key. Add one in Settings"
+            return speech
+        }
         do {
             let text = try await ClaudeCleaner(key: key).clean(
                 CleanupRequest(
@@ -320,6 +326,13 @@ final class DictationController {
             cleanupProblem = error.localizedDescription
             return speech
         }
+    }
+
+    private func reportCleanup() {
+        if let cleanupProblem, cleanupProblem != reportedCleanup {
+            showMessage("Not cleaned up: \(cleanupProblem)")
+        }
+        reportedCleanup = cleanupProblem
     }
 
     private func reportMistakes() {
