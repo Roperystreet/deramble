@@ -1,0 +1,22 @@
+# Local-only planning and personal data
+SPEC.md
+evals/private/
+dictionary.json
+snippets.json
+app-modes.local.json
+*.wav
+*.m4a
+
+# Secrets
+.env
+.env.*
+
+# Build output
+.build/
+build/
+DerivedData/
+*.xcodeproj/
+.swiftpm/
+
+# macOS
+.DS_Store
