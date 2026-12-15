@@ -1,6 +1,6 @@
 import AppKit
 
-// `Holdfast --transcribe file.wav` runs the speech engine alone, for checking it without the microphone.
+// `Deramble --transcribe file.wav` runs the speech engine alone, for checking it without the microphone.
 if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.arguments.count > flag + 1 {
     let url = URL(filePath: CommandLine.arguments[flag + 1])
     Task.detached {

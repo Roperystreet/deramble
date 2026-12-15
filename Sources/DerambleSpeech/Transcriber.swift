@@ -1,6 +1,6 @@
 import FluidAudio
 import Foundation
-import HoldfastCore
+import DerambleCore
 
 /// Runs Parakeet on the Neural Engine. Loads on first use and unloads after a spell of inactivity.
 public actor Transcriber {

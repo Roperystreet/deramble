@@ -12,19 +12,19 @@ let fluidAudio = Package.Dependency.package(
 #endif
 
 let package = Package(
-    name: "Holdfast",
+    name: "Deramble",
     platforms: [.macOS(.v14)],
     dependencies: [fluidAudio],
     targets: [
         // Pure logic with no UI, audio or model dependencies, so it is quick to test.
-        .target(name: "HoldfastCore"),
+        .target(name: "DerambleCore"),
         // Speech recognition. Separate from the app so the eval harness can reuse it.
         .target(
-            name: "HoldfastSpeech",
-            dependencies: ["HoldfastCore", .product(name: "FluidAudio", package: "FluidAudio")]),
+            name: "DerambleSpeech",
+            dependencies: ["DerambleCore", .product(name: "FluidAudio", package: "FluidAudio")]),
         .executableTarget(
-            name: "Holdfast",
-            dependencies: ["HoldfastCore", "HoldfastSpeech"]),
-        .testTarget(name: "HoldfastCoreTests", dependencies: ["HoldfastCore"]),
+            name: "Deramble",
+            dependencies: ["DerambleCore", "DerambleSpeech"]),
+        .testTarget(name: "DerambleCoreTests", dependencies: ["DerambleCore"]),
     ]
 )

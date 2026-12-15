@@ -1,5 +1,5 @@
 import AppKit
-import HoldfastCore
+import DerambleCore
 import SwiftUI
 
 struct SettingsView: View {

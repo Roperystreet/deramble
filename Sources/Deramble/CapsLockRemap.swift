@@ -1,5 +1,5 @@
 import Foundation
-import HoldfastCore
+import DerambleCore
 
 /// Turns Caps Lock into F18 while it is the hold key. The change lasts until it is undone or the Mac restarts.
 enum CapsLockRemap {

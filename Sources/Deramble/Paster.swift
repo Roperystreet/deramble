@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import HoldfastCore
+import DerambleCore
 
 /// Puts text at the cursor by pasting, then gives the user their clipboard back.
 @MainActor

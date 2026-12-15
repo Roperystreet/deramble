@@ -1,4 +1,4 @@
-# Holdfast
+# Deramble
 
 Dictation for the Mac menu bar. Hold a key, speak, let go, and your words appear at the cursor in whatever app you are using.
 
@@ -20,7 +20,7 @@ The Xcode command line tools alone can also build it, but the app comes out larg
 2. Run `./scripts/build-app.sh --install`.
 3. Grant the two permissions the app asks for.
 
-The speech model (about 480 MB) downloads from Hugging Face the first time, into `~/Library/Application Support/Holdfast/models`.
+The speech model (about 480 MB) downloads from Hugging Face the first time, into `~/Library/Application Support/Deramble/models`.
 
 ## Use
 
@@ -38,9 +38,9 @@ Quick taps are ignored. `Shift` + `§` still types `±`.
 ## Development
 
 ```
-./scripts/build-app.sh     # build/Holdfast.app
+./scripts/build-app.sh     # build/Deramble.app
 ./scripts/test.sh          # unit tests
-build/Holdfast.app/Contents/MacOS/Holdfast --transcribe speech.wav   # speech engine only, 16 kHz mono
+build/Deramble.app/Contents/MacOS/Deramble --transcribe speech.wav   # speech engine only, 16 kHz mono
 ```
 
 ## Licence

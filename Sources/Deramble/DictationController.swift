@@ -1,6 +1,6 @@
 import AppKit
-import HoldfastCore
-import HoldfastSpeech
+import DerambleCore
+import DerambleSpeech
 import OSLog
 
 /// Runs the core loop: hold, record, transcribe, paste.
@@ -8,7 +8,7 @@ import OSLog
 final class DictationController {
     private let settings: AppSettings
     private let pill = PillWindow()
-    private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Holdfast", category: "dictation")
+    private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Deramble", category: "dictation")
 
     private var transcriber: Transcriber!
     private var tap: HotkeyTap?

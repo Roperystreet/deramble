@@ -1,5 +1,5 @@
 import AVFoundation
-import HoldfastSpeech
+import DerambleSpeech
 
 enum TranscribeCommand {
     struct UnsupportedFormat: LocalizedError {

@@ -11,7 +11,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Set up Holdfast").font(.title2.bold())
+                Text("Set up Deramble").font(.title2.bold())
                 Text("Hold \(keyLabel), speak, and let go. Your words appear at the cursor. Speech is turned into text on this Mac and the audio never leaves it.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

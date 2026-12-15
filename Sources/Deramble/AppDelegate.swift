@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Holdfast")
+        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Deramble")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Holdfast", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit Deramble", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -53,11 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showSettings() {
-        present(&settingsWindow, title: "Holdfast Settings") { SettingsView(settings: settings) }
+        present(&settingsWindow, title: "Deramble Settings") { SettingsView(settings: settings) }
     }
 
     @objc private func showOnboarding() {
-        present(&onboardingWindow, title: "Holdfast") {
+        present(&onboardingWindow, title: "Deramble") {
             OnboardingView(keyLabel: settings.holdKey.label) { [weak self] in self?.dictation.startListening() }
         }
     }

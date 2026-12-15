@@ -1,6 +1,6 @@
 import Testing
 
-@testable import HoldfastCore
+@testable import DerambleCore
 
 @Suite struct CapsLockMappingTests {
     private let caps: UInt64 = 0x7_0000_0039

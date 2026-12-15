@@ -1,6 +1,6 @@
 import Testing
 
-@testable import HoldfastCore
+@testable import DerambleCore
 
 @Suite struct HoldKeyMachineTests {
     @Test func holdThenReleaseRecords() {

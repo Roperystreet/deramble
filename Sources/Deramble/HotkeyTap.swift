@@ -1,5 +1,5 @@
 import AppKit
-import HoldfastCore
+import DerambleCore
 
 /// Watches the hold key system-wide and hides it from other apps.
 ///
