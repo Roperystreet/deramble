@@ -1,0 +1,81 @@
+import Foundation
+
+/// Fixes slips the small on-device model makes often enough to be worth handling in code.
+public enum LocalPolish {
+    /// Runs on the tagged reply, before the guardrails count its words.
+    public static func withoutRepeatedContext(_ reply: String, before: String?) -> String {
+        guard let before = before?.trimmingCharacters(in: .whitespacesAndNewlines), !before.isEmpty,
+            let tag = reply.range(of: "<text>")
+        else { return reply }
+        // The model sometimes starts by repeating the end of the text before the cursor.
+        let body = reply[tag.upperBound...]
+        let words = before.split(separator: " ")
+        for start in words.indices where words.count - start >= 3 {
+            let tail = words[start...].joined(separator: " ")
+            if let match = body.range(of: tail, options: [.caseInsensitive, .anchored]) {
+                return String(reply[..<tag.upperBound]) + body[match.upperBound...].drop { $0 == " " }
+            }
+        }
+        return reply
+    }
+
+    public static func finish(_ text: String, for request: CleanupRequest) -> String {
+        var text = text.replacingOccurrences(of: #"\bi\b(?!\.)"#, with: "I", options: .regularExpression)
+        // Code and product names often use American spelling, so leave prompts as they are.
+        if request.mode != .prompt { text = BritishSpelling.apply(to: text) }
+        let before = request.context.textBefore?.trimmingCharacters(in: .whitespaces) ?? ""
+        if let first = text.first, before.isEmpty || ".!?\n".contains(before.last!) {
+            text = first.uppercased() + text.dropFirst()
+        }
+        return text
+    }
+}
+
+enum BritishSpelling {
+    /// Beginnings of words, so "organiz" covers organize, organized and organization.
+    private static let stems: [String: String] = [
+        "organiz": "organis", "analyz": "analys", "realiz": "realis", "recogniz": "recognis", "prioritiz": "prioritis",
+        "optimiz": "optimis", "summariz": "summaris", "apologiz": "apologis", "customiz": "customis",
+        "finaliz": "finalis", "minimiz": "minimis", "maximiz": "maximis", "specializ": "specialis",
+        "utiliz": "utilis", "emphasiz": "emphasis", "categoriz": "categoris", "standardiz": "standardis",
+        "color": "colour", "favor": "favour", "flavor": "flavour", "behavior": "behaviour", "neighbor": "neighbour",
+        "honor": "honour", "labor": "labour", "rumor": "rumour", "humor": "humour", "traveling": "travelling",
+        "traveled": "travelled", "canceled": "cancelled", "canceling": "cancelling", "modeling": "modelling",
+        "labeled": "labelled", "fulfill": "fulfil",
+    ]
+    private static let words: [String: String] = [
+        "center": "centre", "centers": "centres", "theater": "theatre", "theaters": "theatres", "gray": "grey",
+        "catalog": "catalogue", "catalogs": "catalogues", "dialog": "dialogue", "defense": "defence",
+        "offense": "offence", "jewelry": "jewellery", "aluminum": "aluminium", "pajamas": "pyjamas",
+    ]
+    /// Already right in British English, although they start like a word above.
+    private static let exceptions: Set<String> = [
+        "coloration", "laboratory", "laboratories", "laborious", "honorary", "humorous", "fulfilled", "fulfilling",
+    ]
+
+    static func apply(to text: String) -> String {
+        var result = ""
+        var rest = text[...]
+        while let range = rest.range(of: "[A-Za-z]+", options: .regularExpression) {
+            result += rest[..<range.lowerBound]
+            result += british(String(rest[range]))
+            rest = rest[range.upperBound...]
+        }
+        return result + rest
+    }
+
+    private static func british(_ word: String) -> String {
+        let lower = word.lowercased()
+        // A capital in the middle or at the start of a name ("Center Parcs") is left alone unless the whole word is known.
+        guard !exceptions.contains(lower), word.dropFirst() == lower.dropFirst() else { return word }
+        let replaced: String
+        if let exact = words[lower] {
+            replaced = exact
+        } else if let stem = stems.keys.first(where: { lower.hasPrefix($0) }) {
+            replaced = stems[stem]! + lower.dropFirst(stem.count)
+        } else {
+            return word
+        }
+        return word.first!.isUppercase ? replaced.prefix(1).uppercased() + replaced.dropFirst() : replaced
+    }
+}

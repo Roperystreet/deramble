@@ -110,3 +110,31 @@ import Testing
         #expect(QuickTidy.apply(to: "") == "")
     }
 }
+
+@Suite struct SpokenCorrectionsTests {
+    @Test(arguments: [
+        ("It doesn't seem to be no scrap that, I want to.", "I want to."),
+        ("Let's play. Okay, this is me and I want to say okay scrap that.", "Let's play."),
+        ("Send the report. And copy in finance. Okay, scrap the last bit.", "Send the report."),
+        ("It's at two. Invite everyone. Actually I didn't mean that. Keep it small.", "It's at two. Keep it small."),
+        ("Use blue. No, scrap that. use green.", "Use green."),
+        ("The launch is late. Scrap all of that.", ""),
+        ("So we need, no, start again. We need two.", "We need two."),
+        ("Order pizza. Scrap that. Order sushi. Actually, scrap that. Go out.", "Go out."),
+        ("Scrap that, let's use green.", "Let's use green."),
+        ("One is here. Two is here. Three is, no scrap that, four.", "One is here. Two is here. Four."),
+        ("One is here. Two is here. Three is here. Scrap that.", "One is here. Two is here."),
+    ])
+    func carriesOutClearCommands(heard: String, expected: String) {
+        #expect(SpokenCorrections.apply(to: heard) == expected)
+    }
+
+    @Test(arguments: [
+        "I think we should scrap that.", "We should scrap that idea.", "Can you delete that file?",
+        "Never mind the cost.", "I always forget that the shop is shut.", "We had to start again from the top.",
+        "Ignore that email, it's spam.", "Forget that, we're going anyway.", "He said no and left.", "",
+    ])
+    func leavesOrdinarySpeechAlone(heard: String) {
+        #expect(SpokenCorrections.apply(to: heard) == heard)
+    }
+}
