@@ -30,7 +30,7 @@ struct OnboardingView: View {
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: 480)
         .task {
             // macOS sends no notification when access is granted, so check while this window is open.
             while !Task.isCancelled {
@@ -59,6 +59,7 @@ private struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).bold()
                 Text(detail).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if !granted { Button(button, action: action) }
