@@ -26,8 +26,15 @@ public enum SpokenCorrections {
     /// Short, so that a new thought such as "make it clear to everyone that…" isn't taken for one.
     private static let replacement = regex(#"^(?:I meant(?:\s+[^\s.!?]+){1,8}|make it(?:\s+[^\s.!?]+){1,3})(?=[.!?]|$)"#)
 
+    /// "Scrap that, I meant Thursday" said quickly is often heard as "so I scrap that and then Thursday".
+    /// What follows has to look like a name, day or number, because "I scrap that and then start again" is ordinary speech.
+    private static let misheard = regex(
+        #"(?<=^|[.!?,]\s)(?:so I\s+|\#(leadIn))*scrap(?:\s?bound| that| it)[,.]?\s+"#
+            + #"(?:(?:I meant|and meant)\s+([^.!?]+)|and then\s+((?-i:[A-Z0-9])\S*|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)))(?=[.!?]|$)"#)
+
     public static func apply(to text: String) -> String {
-        var text = text
+        var text = misheard.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "No, scrap that. I meant $1$2")
         // Each pass removes a command, so this always ends.
         while let (range, reach) = firstCommand(in: text) {
             let before = String(text[..<range.lowerBound])

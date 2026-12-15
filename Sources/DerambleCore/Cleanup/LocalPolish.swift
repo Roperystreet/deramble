@@ -24,10 +24,46 @@ public enum LocalPolish {
         // Code and product names often use American spelling, so leave prompts as they are.
         if request.mode != .prompt { text = BritishSpelling.apply(to: text) }
         let before = request.context.textBefore?.trimmingCharacters(in: .whitespaces) ?? ""
+        text = withQuestionMarks(text, spoken: request.transcript)
         if let first = text.first, before.isEmpty || ".!?\n".contains(before.last!) {
             text = first.uppercased() + text.dropFirst()
         }
         return text
+    }
+}
+
+extension LocalPolish {
+    /// A corrected question often comes back as a statement. If it still starts as the question did, it is one.
+    static func withQuestionMarks(_ text: String, spoken: String) -> String {
+        let questions = Set(sentences(in: spoken).filter { $0.hasSuffix("?") }.map(opening))
+        guard !questions.isEmpty else { return text }
+        var result = text
+        // Backwards, so earlier positions stay right. Both marks are one character, so nothing moves anyway.
+        for range in sentenceRanges(in: text).reversed() {
+            let sentence = String(text[range])
+            if sentence.hasSuffix("."), questions.contains(opening(sentence)) {
+                let end = result.index(before: range.upperBound)
+                result.replaceSubrange(end..<range.upperBound, with: "?")
+            }
+        }
+        return result
+    }
+
+    private static func sentences(in text: String) -> [String] { sentenceRanges(in: text).map { String(text[$0]) } }
+
+    private static func sentenceRanges(in text: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = []
+        var rest = text.startIndex..<text.endIndex
+        while let range = text.range(of: #"\S[^.!?\n]*(?:[.!?](?!\s|$)[^.!?\n]*)*[.!?](?=\s|$)"#, options: .regularExpression, range: rest) {
+            ranges.append(range)
+            rest = range.upperBound..<text.endIndex
+        }
+        return ranges
+    }
+
+    /// The first three words, which is enough to recognise a sentence by.
+    private static func opening(_ sentence: String) -> String {
+        sentence.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.prefix(3).joined(separator: " ")
     }
 }
 

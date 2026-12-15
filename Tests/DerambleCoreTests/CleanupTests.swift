@@ -111,6 +111,20 @@ import Testing
     }
 }
 
+@Suite struct QuestionMarkTests {
+    @Test func putsBackLostQuestionMarks() {
+        #expect(
+            LocalPolish.withQuestionMarks("Is it okay if we go on Thursday. Thanks.", spoken: "Is it okay if we go on Friday? No, Thursday. Thanks.")
+                == "Is it okay if we go on Thursday? Thanks.")
+        #expect(LocalPolish.withQuestionMarks("It is fine. Is it at 9.30.", spoken: "It is fine. Is it at 9.30?") == "It is fine. Is it at 9.30?")
+    }
+
+    @Test func leavesStatementsAlone() {
+        #expect(LocalPolish.withQuestionMarks("It is late. Go home.", spoken: "Is it late? It is late. Go home.") == "It is late. Go home.")
+        #expect(LocalPolish.withQuestionMarks("", spoken: "Really?") == "")
+    }
+}
+
 @Suite struct SpokenCorrectionsTests {
     @Test(arguments: [
         ("It doesn't seem to be no scrap that, I want to.", "I want to."),
@@ -130,6 +144,10 @@ import Testing
         ("Cancel it. No, scrap that. Make it clear that we're still going.", "Make it clear that we're still going."),
         ("The launch is late. Scrap all of that. I meant Thursday.", "I meant Thursday."),
         ("Scrap that. I meant Thursday.", "I meant Thursday."),
+        ("Move it to Friday? So I scrap that and then Thursday.", "Move it to Friday, no, I meant Thursday?"),
+        ("Move it to Friday, sorry scrapbound and then Thursday", "Move it to Friday, no, I meant Thursday"),
+        ("Send it to Sam? No scrap that I meant Alex.", "Send it to Sam, no, I meant Alex?"),
+        ("Start at ten. Sorry, scrap that, and then eleven.", "Start at ten, no, I meant eleven."),
     ])
     func carriesOutClearCommands(heard: String, expected: String) {
         #expect(SpokenCorrections.apply(to: heard) == expected)
@@ -138,6 +156,7 @@ import Testing
     @Test(arguments: [
         "I think we should scrap that.", "We should scrap that idea.", "Can you delete that file?",
         "Never mind the cost.", "I always forget that the shop is shut.", "We had to start again from the top.",
+        "If it fails, I scrap that and then start again.", "It's bad. So I scrap that and then write another.",
         "Ignore that email, it's spam.", "Forget that, we're going anyway.", "He said no and left.", "",
     ])
     func leavesOrdinarySpeechAlone(heard: String) {

@@ -1,0 +1,10 @@
+[
+  {"name": "I meant heard as and then", "mode": "prompt", "heard": "Is it okay if we move the call to Friday? So I scrap that and then Thursday.", "accept": ["Is it okay if we move the call to Thursday?"]},
+  {"name": "scrap that heard as scrapbound", "mode": "prompt", "heard": "Is it okay if we move the call to Friday, sorry scrapbound and then Thursday", "include": ["is it okay if we move the call to thursday"], "exclude": ["friday", "scrapbound", "and then"]},
+  {"name": "no pause before I meant", "mode": "chat", "heard": "Can you send it to Sam? No scrap that I meant Alex.", "accept": ["Can you send it to Alex?"]},
+  {"name": "and then a time", "mode": "chat", "heard": "Let's start at ten. Sorry, scrap that, and then eleven.", "include": ["let's start at 11"], "exclude": ["ten", "10", "and then"]},
+  {"name": "question mark kept", "mode": "chat", "heard": "Could you book the train for Monday, no, Tuesday? I'll pay you back.", "accept": ["Could you book the train for Tuesday? I'll pay you back."]},
+  {"name": "literal and then", "mode": "chat", "heard": "If it fails, I scrap that and then start again.", "include": ["scrap that and then start again"]},
+  {"name": "literal so I scrap", "mode": "document", "heard": "The first draft is never good. So I scrap that and then write a better one.", "include": ["the first draft is never good", "scrap that and then write a better one"]},
+  {"name": "new plan after scrap", "mode": "chat", "heard": "Let's do lunch on Friday. Scrap that. And then Thursday is busy too, so next week is better.", "include": ["next week is better"], "exclude": ["scrap"]}
+]
