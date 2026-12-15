@@ -1,7 +1,14 @@
 import AVFoundation
 
 /// Records one utterance as 16 kHz mono samples, held in memory only.
-final class AudioRecorder: @unchecked Sendable {
+final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
+    struct Recording: Sendable {
+        var samples: [Float]
+        var microphone: String
+        /// Seconds from asking for audio to the first samples arriving. Nil if none did.
+        var startDelay: TimeInterval?
+    }
+
     enum Failure: LocalizedError {
         case noMicrophone
         var errorDescription: String? { "No microphone found" }
@@ -10,106 +17,84 @@ final class AudioRecorder: @unchecked Sendable {
     /// People let go of the key on the last syllable, so keep listening briefly after release.
     private static let tail: Duration = .milliseconds(80)
 
-    private let engine = AVAudioEngine()
-    /// Starting and stopping the audio hardware blocks, so it happens here and not on the main thread.
-    private let queue = DispatchQueue(label: "Audio recorder", qos: .userInteractive)
-    private let lock = NSLock()
-    private var samples: [Float] = []
-    private var converter: AVAudioConverter?
-    private var failure: (any Error)?
+    private let microphoneID: String?
     private let onLevel: @Sendable (Float) -> Void
 
-    init(onLevel: @escaping @Sendable (Float) -> Void) {
+    private let session = AVCaptureSession()
+    /// Starting and stopping the audio hardware blocks, so it happens here and not on the main thread.
+    private let control = DispatchQueue(label: "Microphone control", qos: .userInteractive)
+    private var failure: (any Error)?
+    private var microphoneName = ""
+
+    /// Samples arrive here, and everything below is only touched here.
+    private let delivery = DispatchQueue(label: "Microphone samples", qos: .userInteractive)
+    private var samples: [Float] = []
+    private var requested = ProcessInfo.processInfo.systemUptime
+    private var startDelay: TimeInterval?
+
+    init(microphoneID: String?, onLevel: @escaping @Sendable (Float) -> Void) {
+        self.microphoneID = microphoneID
         self.onLevel = onLevel
     }
 
     func start() {
-        queue.async { [self] in
-            do { try startEngine() } catch { failure = error }
+        requested = ProcessInfo.processInfo.systemUptime
+        control.async { [self] in
+            do { try startSession() } catch { failure = error }
         }
     }
 
-    func finish() async throws -> [Float] {
+    func finish() async throws -> Recording {
         try? await Task.sleep(for: Self.tail)
         return try await withCheckedThrowingContinuation { continuation in
-            queue.async { [self] in
-                stopEngine()
+            control.async { [self] in
+                session.stopRunning()
                 if let failure {
                     continuation.resume(throwing: failure)
                 } else {
-                    continuation.resume(returning: lock.withLock { samples })
+                    // Waits for samples that were already on their way.
+                    let recording = delivery.sync {
+                        Recording(samples: samples, microphone: microphoneName, startDelay: startDelay)
+                    }
+                    continuation.resume(returning: recording)
                 }
             }
         }
     }
 
     func cancel() {
-        queue.async { [self] in stopEngine() }
+        control.async { [self] in session.stopRunning() }
     }
 
-    private func startEngine() throws {
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0,
-            let mono = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1),
-            let target = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)
-        else { throw Failure.noMicrophone }
-        converter = AVAudioConverter(from: mono, to: target)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            self?.receive(buffer, mono: mono)
+    private func startSession() throws {
+        guard let device = Microphone.device(preferredID: microphoneID) else { throw Failure.noMicrophone }
+        microphoneName = device.localizedName
+        let input = try AVCaptureDeviceInput(device: device)
+        let output = AVCaptureAudioDataOutput()
+        // The session converts to this format itself, and keeps doing so if the microphone changes its own.
+        output.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+        ]
+        output.setSampleBufferDelegate(self, queue: delivery)
+        guard session.canAddInput(input), session.canAddOutput(output) else { throw Failure.noMicrophone }
+        session.addInput(input)
+        session.addOutput(output)
+        session.startRunning()
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let data = buffer.dataBuffer else { return }
+        let count = data.dataLength / MemoryLayout<Float>.stride
+        guard count > 0 else { return }
+        var new = [Float](repeating: 0, count: count)
+        let status = new.withUnsafeMutableBytes {
+            CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
         }
-        engine.prepare()
-        try engine.start()
-    }
-
-    private func stopEngine() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        convert(nil)
-        converter = nil
-    }
-
-    private func receive(_ buffer: AVAudioPCMBuffer, mono format: AVAudioFormat) {
-        guard let channels = buffer.floatChannelData,
-            let mono = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: buffer.frameLength),
-            let output = mono.floatChannelData?[0], buffer.frameLength > 0
-        else { return }
-        let frames = Int(buffer.frameLength)
-        let channelCount = Int(buffer.format.channelCount)
-        mono.frameLength = buffer.frameLength
-        var energy: Float = 0
-        for frame in 0..<frames {
-            var sum: Float = 0
-            for channel in 0..<channelCount { sum += channels[channel][frame * buffer.stride] }
-            let value = sum / Float(channelCount)
-            output[frame] = value
-            energy += value * value
-        }
-        convert(mono)
-        onLevel((energy / Float(frames)).squareRoot())
-    }
-
-    /// Resamples to 16 kHz. Pass nil at the end to collect what the resampler is still holding.
-    private func convert(_ input: AVAudioPCMBuffer?) {
-        lock.withLock {
-            guard let converter else { return }
-            let ratio = converter.outputFormat.sampleRate / converter.inputFormat.sampleRate
-            let capacity = AVAudioFrameCount(Double(input?.frameLength ?? 0) * ratio) + 1024
-            guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else { return }
-            nonisolated(unsafe) var pending = input
-            let isLast = input == nil
-            converter.convert(to: output, error: nil) { _, status in
-                if let buffer = pending {
-                    pending = nil
-                    status.pointee = .haveData
-                    return buffer
-                }
-                status.pointee = isLast ? .endOfStream : .noDataNow
-                return nil
-            }
-            if let data = output.floatChannelData?[0] {
-                samples.append(contentsOf: UnsafeBufferPointer(start: data, count: Int(output.frameLength)))
-            }
-        }
+        guard status == kCMBlockBufferNoErr else { return }
+        if startDelay == nil { startDelay = ProcessInfo.processInfo.systemUptime - requested }
+        samples += new
+        onLevel((new.reduce(0) { $0 + $1 * $1 } / Float(count)).squareRoot())
     }
 }

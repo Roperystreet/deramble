@@ -15,6 +15,14 @@ if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.
     dispatchMain()
 }
 
+if CommandLine.arguments.contains("--check-microphone") {
+    Task.detached {
+        do { try await CheckMicrophoneCommand.run() } catch { print(error.localizedDescription) }
+        exit(0)
+    }
+    dispatchMain()
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

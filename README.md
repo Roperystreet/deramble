@@ -26,6 +26,8 @@ The speech model (about 480 MB) downloads from Hugging Face the first time, into
 
 Hold `§` (left of `1` on UK and ISO keyboards), speak, and let go. On keyboards without a `§` key the default is Caps Lock. You can choose another key in Settings.
 
+If your Mac is set to use a Bluetooth microphone, Deramble uses the built-in one instead, because Bluetooth microphones start slowly and miss the first words. You can choose a microphone in Settings.
+
 Quick taps are ignored. `Shift` + `§` still types `±`.
 
 `Ctrl` + `Option` + `V` pastes your last dictation again.

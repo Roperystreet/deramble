@@ -178,7 +178,7 @@ final class DictationController {
         let transcriber = transcriber!
         Task { try? await transcriber.prepare() }
         guard Permissions.microphone == .authorized else { return }
-        let recorder = AudioRecorder { [weak self] level in
+        let recorder = AudioRecorder(microphoneID: settings.microphoneID) { [weak self] level in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.pill.model.level = level } }
         }
         recorder.start()
@@ -219,9 +219,16 @@ final class DictationController {
 
     private func transcribeAndPaste(_ recorder: AudioRecorder, released: ContinuousClock.Instant) async {
         do {
-            let samples = try await recorder.finish()
+            let recording = try await recorder.finish()
+            let samples = recording.samples
+            guard !samples.isEmpty else {
+                log.error("No audio arrived from \(recording.microphone, privacy: .public)")
+                showMessage("\(recording.microphone) didn't start in time")
+                return
+            }
             guard samples.contains(where: { abs($0) > 0.001 }) else {
-                showMessage("No sound from the microphone")
+                log.error("Only silence from \(recording.microphone, privacy: .public)")
+                showMessage("No sound from \(recording.microphone)")
                 return
             }
             let captured = ContinuousClock.now
@@ -243,6 +250,7 @@ final class DictationController {
             log.info(
                 """
                 \(Double(samples.count) / 16_000, format: .fixed(precision: 1), privacy: .public) s of audio: \
+                microphone started in \(recording.startDelay ?? 0, format: .fixed(precision: 2), privacy: .public) s, \
                 capture \(captured - released, privacy: .public), \
                 speech \(transcribed - captured, privacy: .public), \
                 total \(finished - released, privacy: .public)

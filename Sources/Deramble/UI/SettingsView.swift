@@ -13,7 +13,7 @@ struct SettingsView: View {
             PrivacySettings(settings: settings, deleteHistory: deleteHistory)
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
         }
-        .frame(width: 460, height: 300)
+        .frame(width: 460, height: 400)
     }
 }
 
@@ -62,6 +62,7 @@ private struct GeneralSettings: View {
     @ObservedObject var settings: AppSettings
     @State private var isChoosingKey = false
     @State private var monitor: Any?
+    @State private var microphones = Microphone.all.map { (id: $0.uniqueID, name: $0.localizedName) }
 
     var body: some View {
         Form {
@@ -85,6 +86,18 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $settings.tapPassthrough) {
                     Text("Type the key's character on a quick tap")
                     Text("Characters appear when you let go of the key, so fast typing can swap letters (\"tset\" for \"test\").")
+                }
+            }
+            Section {
+                Picker(selection: $settings.microphoneID) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(microphones, id: \.id) { Text($0.name).tag(Optional($0.id)) }
+                    if let id = settings.microphoneID, !microphones.contains(where: { $0.id == id }) {
+                        Text("Not connected").tag(Optional(id))
+                    }
+                } label: {
+                    Text("Microphone")
+                    Text("Automatic uses your Mac's own microphone instead of Bluetooth headphones, which start slowly and miss your first words.")
                 }
             }
             Section {

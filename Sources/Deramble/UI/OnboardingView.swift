@@ -25,6 +25,12 @@ struct OnboardingView: View {
                 title: "Accessibility", detail: "Detects the hold key and pastes your text.",
                 granted: accessibility, button: "Open Settings"
             ) { Permissions.requestAccessibility() }
+            if !accessibility {
+                Text("Already switched on? After an update, macOS can hold on to the old version. Select Deramble in the list, click −, then add it again with +.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if microphone == .authorized && accessibility {
                 Text("All set. Hold \(keyLabel) in any text field to try it.").font(.callout)
             }

@@ -8,6 +8,8 @@ final class AppSettings: ObservableObject {
     @Published var holdKey: HoldKey { didSet { save(); onKeyChange?() } }
     @Published var tapPassthrough: Bool { didSet { save(); onKeyChange?() } }
     @Published var sounds: Bool { didSet { save() } }
+    /// Nil means choose automatically.
+    @Published var microphoneID: String? { didSet { save() } }
     @Published var retention: HistoryRetention { didSet { save(); onRetentionChange?() } }
     @Published private(set) var launchAtLoginError: String?
 
@@ -23,6 +25,7 @@ final class AppSettings: ObservableObject {
         holdKey = saved ?? .standard(isISOKeyboard: Self.hasSectionKey)
         tapPassthrough = defaults.bool(forKey: "tapPassthrough")
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
+        microphoneID = defaults.string(forKey: "microphoneID")
         retention = (defaults.object(forKey: "historyDays") as? Int).flatMap(HistoryRetention.init) ?? .fortnight
     }
 
@@ -44,6 +47,7 @@ final class AppSettings: ObservableObject {
         defaults.set(try? JSONEncoder().encode(holdKey), forKey: "holdKey")
         defaults.set(tapPassthrough, forKey: "tapPassthrough")
         defaults.set(sounds, forKey: "sounds")
+        defaults.set(microphoneID, forKey: "microphoneID")
         defaults.set(retention.rawValue, forKey: "historyDays")
     }
 }
