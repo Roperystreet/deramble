@@ -1,7 +1,9 @@
 import DerambleCore
+import DerambleLocalModel
 import Foundation
 
-/// `--check-cleanup cases.json` runs the cleanup cases on Claude with the saved API key and prints a score.
+/// `--check-cleanup cases.json` runs the cleanup cases and prints a score. Uses the on-device model,
+/// or Claude and the saved API key with `--claude`.
 enum CheckCleanupCommand {
     struct MissingKey: LocalizedError {
         var errorDescription: String? { "Save an API key in Deramble's settings first" }
@@ -30,21 +32,29 @@ enum CheckCleanupCommand {
         }
     }
 
-    static func run(_ file: URL) async throws {
-        guard let key = APIKeyStore.load() else { throw MissingKey() }
+    static func run(_ file: URL, useClaude: Bool) async throws {
+        let clean: (CleanupRequest) async throws -> String
+        if useClaude {
+            guard let key = APIKeyStore.load() else { throw MissingKey() }
+            clean = ClaudeCleaner(key: key).clean
+        } else {
+            let cleaner = LocalCleaner()
+            let loading = try await ContinuousClock().measure { try await cleaner.prepare() }
+            print("Model loaded in \(loading)")
+            clean = { try await cleaner.clean($0) }
+        }
         let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: file))
-        let cleaner = ClaudeCleaner(key: key)
         var passed = 0
         var times: [Duration] = []
         for test in cases {
             let request = CleanupRequest(
-                transcript: test.heard, mode: test.mode ?? .prompt,
+                transcript: SpokenCorrections.apply(to: test.heard), mode: test.mode ?? .prompt,
                 context: DictationContext(appName: "Notes", bundleID: "", textBefore: test.before),
                 vocabulary: test.vocabulary ?? [])
             let start = ContinuousClock.now
             let outcome: String
             do {
-                outcome = try await cleaner.clean(request)
+                outcome = request.transcript.isEmpty ? "" : try await clean(request)
             } catch {
                 outcome = "[\(error)]"
             }

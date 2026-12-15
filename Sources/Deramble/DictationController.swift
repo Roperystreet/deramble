@@ -1,5 +1,6 @@
 import AppKit
 import DerambleCore
+import DerambleLocalModel
 import DerambleSpeech
 import OSLog
 
@@ -12,6 +13,7 @@ final class DictationController {
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Deramble", category: "dictation")
 
     private var transcriber: Transcriber!
+    private let localCleaner = LocalCleaner()
     private var tap: HotkeyTap?
     private var recorder: AudioRecorder?
     private var context: Task<DictationContext, Never>?
@@ -182,6 +184,9 @@ final class DictationController {
     private func warmUp() {
         let transcriber = transcriber!
         Task { try? await transcriber.prepare() }
+        if settings.cleanup, settings.engine == .onDevice, GemmaModel.isDownloaded {
+            Task { [localCleaner] in try? await localCleaner.prepare() }
+        }
         guard Permissions.microphone == .authorized else { return }
         let recorder = AudioRecorder(microphoneID: settings.microphoneID) { [weak self] level in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.pill.model.level = level } }
@@ -212,7 +217,7 @@ final class DictationController {
         let bundleID = app?.bundleIdentifier ?? ""
         let processID = app?.processIdentifier ?? 0
         context = Task.detached { ContextReader.read(appName: name, bundleID: bundleID, processID: processID) }
-        if settings.cleanup, settings.apiKey != nil { ClaudeCleaner.warmUp() }
+        if settings.cleanup, settings.engine == .claude, settings.apiKey != nil { ClaudeCleaner.warmUp() }
     }
 
     private func discardRecording() {
@@ -303,19 +308,16 @@ final class DictationController {
     }
 
     /// Falls back to the untidied text whenever cleanup is off, unavailable or looks wrong.
-    private func tidied(_ speech: String, context: DictationContext) async -> String {
+    private func tidied(_ heard: String, context: DictationContext) async -> String {
         let mode = AppModes.mode(
             bundleID: context.bundleID, windowTitle: context.windowTitle, overrides: files.appModes)
-        guard settings.cleanup, mode != .raw else { return speech }
+        guard settings.cleanup, mode != .raw else { return heard }
+        let speech = SpokenCorrections.apply(to: heard)
         guard SpokenCues.needsModel(speech) else { return QuickTidy.apply(to: speech) }
-        guard let key = settings.apiKey else {
-            cleanupProblem = "No API key. Add one in Settings"
-            return speech
-        }
+        let request = CleanupRequest(
+            transcript: speech, mode: mode, context: context, vocabulary: files.dictionary.vocabulary)
         do {
-            let text = try await ClaudeCleaner(key: key).clean(
-                CleanupRequest(
-                    transcript: speech, mode: mode, context: context, vocabulary: files.dictionary.vocabulary))
+            let text = try await clean(request)
             cleanupProblem = nil
             return text
         } catch let rejection as Guardrails.Rejection {
@@ -325,6 +327,22 @@ final class DictationController {
             log.error("Cleanup failed: \(error.localizedDescription, privacy: .public)")
             cleanupProblem = error.localizedDescription
             return speech
+        }
+    }
+
+    private struct MissingKey: LocalizedError {
+        var errorDescription: String? { "No API key. Add one in Settings" }
+    }
+
+    /// Claude falls back to the on-device model. The on-device model never falls back to Claude.
+    private func clean(_ request: CleanupRequest) async throws -> String {
+        guard settings.engine == .claude else { return try await localCleaner.clean(request) }
+        do {
+            guard let key = settings.apiKey else { throw MissingKey() }
+            return try await ClaudeCleaner(key: key).clean(request)
+        } catch let error where !(error is Guardrails.Rejection) && GemmaModel.isDownloaded {
+            log.error("Claude unavailable, cleaning up on this Mac: \(error.localizedDescription, privacy: .public)")
+            return try await localCleaner.clean(request)
         }
     }
 

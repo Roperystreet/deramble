@@ -1,5 +1,6 @@
 import AppKit
 import DerambleCore
+import DerambleLocalModel
 import SwiftUI
 
 struct SettingsView: View {
@@ -33,32 +34,50 @@ private struct CleanupSettings: View {
                     Text("Removes fillers, fixes punctuation and follows corrections such as \"scrap that\".")
                 }
             }
-            Section {
-                if settings.apiKey == nil {
-                    SecureField("Anthropic API key", text: $newKey, prompt: Text("sk-ant-…"))
-                        .onSubmit(save)
-                    HStack {
-                        if let result { Text(result).foregroundStyle(.secondary) }
-                        Spacer()
-                        Button("Save", action: save).disabled(trimmedKey.isEmpty)
-                    }
-                } else {
-                    LabeledContent("Anthropic API key", value: "Saved in your keychain")
-                    HStack {
-                        if let result { Text(result).foregroundStyle(.secondary) }
-                        Spacer()
-                        Button("Test Key", action: test).disabled(isTesting)
-                        Button("Remove", role: .destructive) { change(to: nil, message: "Key removed") }
+            if settings.cleanup {
+                Section {
+                    Picker("Clean up with", selection: $settings.engine) {
+                        Text("\(GemmaModel.name), on this Mac").tag(CleanupEngine.onDevice)
+                        Text("Claude Haiku, online").tag(CleanupEngine.claude)
                     }
                 }
-            } footer: {
-                Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. Without a key, text is pasted as it was heard.")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                switch settings.engine {
+                case .onDevice: LocalModelSection()
+                case .claude: claudeSection
+                }
             }
         }
         .formStyle(.grouped)
+        .task(id: settings.engine) {
+            if settings.engine == .claude, settings.apiKey == nil { await settings.loadAPIKey() }
+        }
+    }
+
+    private var claudeSection: some View {
+        Section {
+            if settings.apiKey == nil {
+                SecureField("Anthropic API key", text: $newKey, prompt: Text("sk-ant-…"))
+                    .onSubmit(save)
+                HStack {
+                    if let result { Text(result).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Save", action: save).disabled(trimmedKey.isEmpty)
+                }
+            } else {
+                LabeledContent("Anthropic API key", value: "Saved in your keychain")
+                HStack {
+                    if let result { Text(result).foregroundStyle(.secondary) }
+                    Spacer()
+                    Button("Test Key", action: test).disabled(isTesting)
+                    Button("Remove", role: .destructive) { change(to: nil, message: "Key removed") }
+                }
+            }
+        } footer: {
+            Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. If Claude can't be reached, the on-device model is used if you have downloaded it.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private var trimmedKey: String { newKey.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -91,6 +110,54 @@ private struct CleanupSettings: View {
                 result = error.localizedDescription
             }
             isTesting = false
+        }
+    }
+}
+
+private struct LocalModelSection: View {
+    @State private var isDownloaded = GemmaModel.isDownloaded
+    @State private var progress: Double?
+    @State private var problem: String?
+    @State private var download: Task<Void, Never>?
+
+    var body: some View {
+        Section {
+            if let progress {
+                ProgressView(value: progress) { Text(progress < 1 ? "Downloading, \(Int(progress * 100))%" : "Checking the download") }
+                HStack {
+                    Spacer()
+                    Button("Cancel") { download?.cancel() }
+                }
+            } else {
+                LabeledContent(GemmaModel.name) {
+                    if isDownloaded {
+                        Text("Ready")
+                    } else {
+                        Button("Download (\(GemmaModel.downloadSize))", action: start)
+                    }
+                }
+                if let problem { Text(problem).foregroundStyle(.red) }
+            }
+        } footer: {
+            Text("Nothing you say leaves this Mac. The model uses about 5 GB of memory while you are dictating and unloads after 10 minutes.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onDisappear { download?.cancel() }
+    }
+
+    private func start() {
+        problem = nil
+        progress = 0
+        download = Task {
+            do {
+                try await GemmaModel.download { fraction in Task { @MainActor in if progress != nil { progress = fraction } } }
+            } catch {
+                if !Task.isCancelled { problem = error.localizedDescription }
+            }
+            progress = nil
+            isDownloaded = GemmaModel.isDownloaded
         }
     }
 }

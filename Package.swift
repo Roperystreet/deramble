@@ -22,9 +22,15 @@ let package = Package(
         .target(
             name: "DerambleSpeech",
             dependencies: ["DerambleCore", .product(name: "FluidAudio", package: "FluidAudio")]),
+        // On-device text cleanup.
+        .target(name: "DerambleLocalModel", dependencies: ["DerambleCore", "llama"]),
+        .binaryTarget(
+            name: "llama",
+            url: "https://github.com/ggml-org/llama.cpp/releases/download/b13331/llama-b13331-xcframework.zip",
+            checksum: "68d2625f8d13e1ed2f4e81202e165f13563b06fd049dec0bb22f4b413655bd68"),
         .executableTarget(
             name: "Deramble",
-            dependencies: ["DerambleCore", "DerambleSpeech"]),
+            dependencies: ["DerambleCore", "DerambleSpeech", "DerambleLocalModel"]),
         .testTarget(name: "DerambleCoreTests", dependencies: ["DerambleCore"]),
     ]
 )

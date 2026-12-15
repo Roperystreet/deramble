@@ -1,5 +1,6 @@
 import AppKit
 import DerambleCore
+import DerambleLocalModel
 import SwiftUI
 
 @MainActor
@@ -23,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.onRetentionChange = { [weak self] in self?.dictation.applyRetention() }
         repasteShortcut = GlobalShortcut { [weak self] in self?.dictation.repasteLast() }
         dictation.prepareStorage()
-        Task { await settings.loadAPIKey() }
+        // Reading the keychain can make macOS ask for permission, so only do it when the key is needed.
+        if settings.engine == .claude { Task { await settings.loadAPIKey() } }
         dictation.onNeedsPermission = { [weak self] in self?.showOnboarding() }
         dictation.startListening()
         if !Permissions.allGranted { showOnboarding() }
@@ -44,8 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let status = NSMenuItem(title: dictation.statusLine, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
-        if settings.cleanup, settings.apiKey == nil {
-            menu.addItem(item("Add an API key to turn on cleanup…", #selector(showSettings)))
+        if settings.cleanup, settings.engine == .onDevice, !GemmaModel.isDownloaded {
+            menu.addItem(item("Download the cleanup model…", #selector(showSettings)))
         } else if settings.cleanup, let problem = dictation.cleanupProblem {
             menu.addItem(item("Last dictation wasn't cleaned up: \(problem)", #selector(showSettings)))
         }

@@ -15,11 +15,11 @@ if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.
     dispatchMain()
 }
 
-// `Deramble --check-cleanup evals/public/cases.json` scores the cleanup rules, using the saved API key.
+// `Deramble --check-cleanup evals/public/cases.json` scores the cleanup rules.
 if let flag = CommandLine.arguments.firstIndex(of: "--check-cleanup"), CommandLine.arguments.count > flag + 1 {
     let url = URL(filePath: CommandLine.arguments[flag + 1])
     Task.detached {
-        do { try await CheckCleanupCommand.run(url) } catch { print(error.localizedDescription) }
+        do { try await CheckCleanupCommand.run(url, useClaude: CommandLine.arguments.contains("--claude")) } catch { print(error.localizedDescription) }
         exit(0)
     }
     dispatchMain()

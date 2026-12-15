@@ -3,6 +3,10 @@ import DerambleCore
 import ServiceManagement
 import SwiftUI
 
+enum CleanupEngine: String, CaseIterable {
+    case onDevice, claude
+}
+
 @MainActor
 final class AppSettings: ObservableObject {
     @Published var holdKey: HoldKey { didSet { save(); onKeyChange?() } }
@@ -11,6 +15,7 @@ final class AppSettings: ObservableObject {
     /// Nil means choose automatically.
     @Published var microphoneID: String? { didSet { save() } }
     @Published var cleanup: Bool { didSet { save() } }
+    @Published var engine: CleanupEngine { didSet { save() } }
     /// Read from the keychain at launch and kept in memory.
     @Published private(set) var apiKey: String?
     @Published var retention: HistoryRetention { didSet { save(); onRetentionChange?() } }
@@ -30,6 +35,7 @@ final class AppSettings: ObservableObject {
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         microphoneID = defaults.string(forKey: "microphoneID")
         cleanup = defaults.object(forKey: "cleanup") as? Bool ?? true
+        engine = defaults.string(forKey: "cleanupEngine").flatMap(CleanupEngine.init) ?? .onDevice
         retention = (defaults.object(forKey: "historyDays") as? Int).flatMap(HistoryRetention.init) ?? .fortnight
     }
 
@@ -64,6 +70,7 @@ final class AppSettings: ObservableObject {
         defaults.set(sounds, forKey: "sounds")
         defaults.set(microphoneID, forKey: "microphoneID")
         defaults.set(cleanup, forKey: "cleanup")
+        defaults.set(engine.rawValue, forKey: "cleanupEngine")
         defaults.set(retention.rawValue, forKey: "historyDays")
     }
 }

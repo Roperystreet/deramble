@@ -14,6 +14,16 @@ cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/*.example.json "$app/Contents/Resources/"
 cp "$binary" "$app/Contents/MacOS/Deramble"
 strip -x "$app/Contents/MacOS/Deramble"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/Deramble" 2>/dev/null
+
+# The runtime ships for Intel too, and with headers. Keep only what this app uses.
+framework="$app/Contents/Frameworks/llama.framework"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$(dirname "$binary")/llama.framework" "$framework"
+rm -rf "$framework/Headers" "$framework/Modules" "$framework/Versions/A/Headers" "$framework/Versions/A/Modules"
+lipo -thin arm64 "$framework/Versions/A/llama" -output "$framework/Versions/A/llama.arm64"
+mv "$framework/Versions/A/llama.arm64" "$framework/Versions/A/llama"
+strip -x "$framework/Versions/A/llama" 2>/dev/null
 
 # macOS ties permissions to the signature. An Apple Development certificate keeps them across rebuilds;
 # an ad-hoc signature (-) loses the Accessibility permission every time.
@@ -22,8 +32,9 @@ if [[ -z "$identity" ]]; then
   identity="-"
   echo "warning: no Apple Development certificate found. Accessibility access must be granted again after every build." >&2
 fi
+codesign --force --sign "$identity" "$framework"
 codesign --force --sign "$identity" "$app"
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"
 echo "Built $app ($(du -sh "$app" | cut -f1 | xargs))"
 
 if [[ "${1:-}" == "--install" ]]; then
