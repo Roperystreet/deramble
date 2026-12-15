@@ -14,6 +14,9 @@ final class DictationController {
     private var transcriber: Transcriber!
     private var tap: HotkeyTap?
     private var recorder: AudioRecorder?
+    private var context: Task<DictationContext, Never>?
+    /// Why the last cleanup didn't happen. Nil when it worked.
+    private(set) var cleanupProblem: String?
     private var isRecording = false
     private var isWaitingForText = false
     /// Utterances are pasted in the order they were spoken, one at a time.
@@ -195,8 +198,19 @@ final class DictationController {
             return
         }
         isRecording = true
+        readContext()
         pill.show(.recording)
         play("Pop")
+    }
+
+    /// Runs while the user is speaking, so it is ready by the time they stop.
+    private func readContext() {
+        let app = NSWorkspace.shared.frontmostApplication
+        let name = app?.localizedName ?? "Unknown app"
+        let bundleID = app?.bundleIdentifier ?? ""
+        let processID = app?.processIdentifier ?? 0
+        context = Task.detached { ContextReader.read(appName: name, bundleID: bundleID, processID: processID) }
+        if settings.cleanup, settings.apiKey != nil { ClaudeCleaner.warmUp() }
     }
 
     private func discardRecording() {
@@ -207,17 +221,19 @@ final class DictationController {
     }
 
     private func finishRecording() {
-        guard let recorder else { return }
+        guard let recorder, let context else { return }
         let released = ContinuousClock.now
         self.recorder = nil
         isRecording = false
         play("Bottle")
         pill.show(busyState)
 
-        enqueue { [self] in await transcribeAndPaste(recorder, released: released) }
+        enqueue { [self] in await transcribeAndPaste(recorder, context: context, released: released) }
     }
 
-    private func transcribeAndPaste(_ recorder: AudioRecorder, released: ContinuousClock.Instant) async {
+    private func transcribeAndPaste(
+        _ recorder: AudioRecorder, context: Task<DictationContext, Never>, released: ContinuousClock.Instant
+    ) async {
         do {
             let recording = try await recorder.finish()
             let samples = recording.samples
@@ -239,8 +255,22 @@ final class DictationController {
                 return
             }
             files.reload()
-            let text = TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets)
-            let app = NSWorkspace.shared.frontmostApplication
+            let around = await context.value
+            if settings.cleanup, SpokenCues.isUndo(heard), Paster.cursorFollowsLastPaste {
+                Paster.undoLastPaste()
+                showMessage("Removed")
+                return
+            }
+            let text =
+                switch TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets) {
+                case .snippet(let expansion): expansion
+                case .speech(let speech): await tidied(speech, context: around)
+                }
+            let cleaned = ContinuousClock.now
+            guard !text.isEmpty else {
+                showMessage("Scrapped")
+                return
+            }
             let restored = try Paster.insert(text)
             let finished = ContinuousClock.now
             lastText = text
@@ -253,12 +283,12 @@ final class DictationController {
                 microphone started in \(recording.startDelay ?? 0, format: .fixed(precision: 2), privacy: .public) s, \
                 capture \(captured - released, privacy: .public), \
                 speech \(transcribed - captured, privacy: .public), \
+                cleanup \(cleaned - transcribed, privacy: .public), \
                 total \(finished - released, privacy: .public)
                 """)
             await save(
                 HistoryEntry(
-                    raw: heard, text: text, appName: app?.localizedName ?? "Unknown app",
-                    bundleID: app?.bundleIdentifier ?? "",
+                    raw: heard, text: text, appName: around.appName, bundleID: around.bundleID,
                     timings: .init(
                         audio: Double(samples.count) / 16_000, speech: (transcribed - captured) / .seconds(1),
                         total: (finished - released) / .seconds(1))))
@@ -266,6 +296,29 @@ final class DictationController {
         } catch {
             log.error("Dictation failed: \(error.localizedDescription, privacy: .public)")
             showMessage(error.localizedDescription)
+        }
+    }
+
+    /// Falls back to the untidied text whenever cleanup is off, unavailable or looks wrong.
+    private func tidied(_ speech: String, context: DictationContext) async -> String {
+        let mode = AppModes.mode(
+            bundleID: context.bundleID, windowTitle: context.windowTitle, overrides: files.appModes)
+        guard settings.cleanup, mode != .raw else { return speech }
+        guard SpokenCues.needsModel(speech) else { return QuickTidy.apply(to: speech) }
+        guard let key = settings.apiKey else { return speech }
+        do {
+            let text = try await ClaudeCleaner(key: key).clean(
+                CleanupRequest(
+                    transcript: speech, mode: mode, context: context, vocabulary: files.dictionary.vocabulary))
+            cleanupProblem = nil
+            return text
+        } catch let rejection as Guardrails.Rejection {
+            log.notice("Cleanup reply rejected: \(String(describing: rejection), privacy: .public)")
+            return speech
+        } catch {
+            log.error("Cleanup failed: \(error.localizedDescription, privacy: .public)")
+            cleanupProblem = error.localizedDescription
+            return speech
         }
     }
 

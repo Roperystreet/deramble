@@ -1,5 +1,6 @@
 import AppKit
 import DerambleCore
+import os
 
 /// Watches the hold key system-wide and hides it from other apps.
 ///
@@ -10,6 +11,9 @@ final class HotkeyTap: @unchecked Sendable {
     static let syntheticMarker: Int64 = 0x484F_4C44
     /// A recording this long is almost certainly a missed key release.
     private static let maximumRecording: CFTimeInterval = 300
+
+    /// When a key other than the hold key was last pressed, in system uptime. Which key it was is not kept.
+    static let lastTyping = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
 
     private let onEffect: @Sendable (HoldKeyMachine.Effect) -> Void
     private let onStopped: @Sendable () -> Void
@@ -109,9 +113,14 @@ final class HotkeyTap: @unchecked Sendable {
         default:
             return false
         }
-        guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticMarker,
-            UInt16(event.getIntegerValueField(.keyboardEventKeycode)) == keyCode
-        else { return false }
+        guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticMarker else { return false }
+        guard UInt16(event.getIntegerValueField(.keyboardEventKeycode)) == keyCode else {
+            if type == .keyDown {
+                let now = now
+                Self.lastTyping.withLock { $0 = now }
+            }
+            return false
+        }
 
         let outcome: HoldKeyMachine.Outcome
         if type == .keyDown {

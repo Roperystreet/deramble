@@ -28,6 +28,9 @@ enum TranscribeCommand {
         }
         var files = PersonalFiles()
         files.reload()
-        print("Pasted as: \(TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets))")
+        switch TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets) {
+        case .snippet(let text): print("Snippet: \(text)")
+        case .speech(let text): print("Before cleanup: \(text)")
+        }
     }
 }

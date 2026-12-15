@@ -23,6 +23,7 @@ struct FocusedField {
         AXUIElementSetMessagingTimeout(element, 0.1)
         guard let role = copy(kAXRoleAttribute, of: element) as? String,
             [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
+            copy(kAXSubroleAttribute, of: element) as? String != kAXSecureTextFieldSubrole,
             let text = copy(kAXValueAttribute, of: element) as? String,
             let rangeValue = copy(kAXSelectedTextRangeAttribute, of: element),
             CFGetTypeID(rangeValue) == AXValueGetTypeID()
@@ -32,7 +33,7 @@ struct FocusedField {
         return FocusedField(element: element, text: text, selection: range)
     }
 
-    private static func copy(_ attribute: String, of element: AXUIElement) -> CFTypeRef? {
+    static func copy(_ attribute: String, of element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value
@@ -40,6 +41,17 @@ struct FocusedField {
 }
 
 extension FocusedField {
+    var textBefore: String {
+        let text = text as NSString
+        return text.substring(to: min(max(selection.location, 0), text.length))
+    }
+
+    var selectedText: String {
+        let text = text as NSString
+        let start = min(max(selection.location, 0), text.length)
+        return text.substring(with: NSRange(location: start, length: min(max(selection.length, 0), text.length - start)))
+    }
+
     func isUnchanged(from other: FocusedField) -> Bool {
         text == other.text && selection.location == other.selection.location
             && selection.length == other.selection.length

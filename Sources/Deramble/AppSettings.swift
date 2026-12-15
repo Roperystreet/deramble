@@ -10,6 +10,9 @@ final class AppSettings: ObservableObject {
     @Published var sounds: Bool { didSet { save() } }
     /// Nil means choose automatically.
     @Published var microphoneID: String? { didSet { save() } }
+    @Published var cleanup: Bool { didSet { save() } }
+    /// Read from the keychain at launch and kept in memory.
+    @Published private(set) var apiKey: String?
     @Published var retention: HistoryRetention { didSet { save(); onRetentionChange?() } }
     @Published private(set) var launchAtLoginError: String?
 
@@ -26,6 +29,7 @@ final class AppSettings: ObservableObject {
         tapPassthrough = defaults.bool(forKey: "tapPassthrough")
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         microphoneID = defaults.string(forKey: "microphoneID")
+        cleanup = defaults.object(forKey: "cleanup") as? Bool ?? true
         retention = (defaults.object(forKey: "historyDays") as? Int).flatMap(HistoryRetention.init) ?? .fortnight
     }
 
@@ -43,11 +47,23 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    func loadAPIKey() async {
+        // macOS may stop to ask the user for permission, so keep that off the main thread.
+        apiKey = await Task.detached { APIKeyStore.load() }.value
+    }
+
+    /// Pass nil to remove the key.
+    func setAPIKey(_ key: String?) throws {
+        try APIKeyStore.save(key)
+        apiKey = key
+    }
+
     private func save() {
         defaults.set(try? JSONEncoder().encode(holdKey), forKey: "holdKey")
         defaults.set(tapPassthrough, forKey: "tapPassthrough")
         defaults.set(sounds, forKey: "sounds")
         defaults.set(microphoneID, forKey: "microphoneID")
+        defaults.set(cleanup, forKey: "cleanup")
         defaults.set(retention.rawValue, forKey: "historyDays")
     }
 }

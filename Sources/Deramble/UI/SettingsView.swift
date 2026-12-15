@@ -10,10 +10,87 @@ struct SettingsView: View {
         TabView {
             GeneralSettings(settings: settings)
                 .tabItem { Label("General", systemImage: "gearshape") }
+            CleanupSettings(settings: settings)
+                .tabItem { Label("Cleanup", systemImage: "wand.and.stars") }
             PrivacySettings(settings: settings, deleteHistory: deleteHistory)
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
         }
         .frame(width: 460, height: 400)
+    }
+}
+
+private struct CleanupSettings: View {
+    @ObservedObject var settings: AppSettings
+    @State private var newKey = ""
+    @State private var result: String?
+    @State private var isTesting = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $settings.cleanup) {
+                    Text("Clean up dictation")
+                    Text("Removes fillers, fixes punctuation and follows corrections such as \"scrap that\".")
+                }
+            }
+            Section {
+                if settings.apiKey == nil {
+                    SecureField("Anthropic API key", text: $newKey, prompt: Text("sk-ant-…"))
+                        .onSubmit(save)
+                    HStack {
+                        if let result { Text(result).foregroundStyle(.secondary) }
+                        Spacer()
+                        Button("Save", action: save).disabled(trimmedKey.isEmpty)
+                    }
+                } else {
+                    LabeledContent("Anthropic API key", value: "Saved in your keychain")
+                    HStack {
+                        if let result { Text(result).foregroundStyle(.secondary) }
+                        Spacer()
+                        Button("Test Key", action: test).disabled(isTesting)
+                        Button("Remove", role: .destructive) { change(to: nil, message: "Key removed") }
+                    }
+                }
+            } footer: {
+                Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. Without a key, text is pasted as it was heard.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var trimmedKey: String { newKey.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func save() {
+        guard !trimmedKey.isEmpty else { return }
+        change(to: trimmedKey, message: nil)
+        newKey = ""
+        if settings.apiKey != nil { test() }
+    }
+
+    private func change(to key: String?, message: String?) {
+        do {
+            try settings.setAPIKey(key)
+            result = message
+        } catch {
+            result = error.localizedDescription
+        }
+    }
+
+    private func test() {
+        guard let key = settings.apiKey else { return }
+        isTesting = true
+        result = "Testing…"
+        Task {
+            do {
+                try await ClaudeCleaner(key: key).check()
+                result = "The key works"
+            } catch {
+                result = error.localizedDescription
+            }
+            isTesting = false
+        }
     }
 }
 

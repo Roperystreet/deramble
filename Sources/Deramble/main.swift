@@ -15,6 +15,16 @@ if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.
     dispatchMain()
 }
 
+// `Deramble --check-cleanup evals/public/cases.json` scores the cleanup rules, using the saved API key.
+if let flag = CommandLine.arguments.firstIndex(of: "--check-cleanup"), CommandLine.arguments.count > flag + 1 {
+    let url = URL(filePath: CommandLine.arguments[flag + 1])
+    Task.detached {
+        do { try await CheckCleanupCommand.run(url) } catch { print(error.localizedDescription) }
+        exit(0)
+    }
+    dispatchMain()
+}
+
 if CommandLine.arguments.contains("--check-microphone") {
     Task.detached {
         do { try await CheckMicrophoneCommand.run() } catch { print(error.localizedDescription) }
