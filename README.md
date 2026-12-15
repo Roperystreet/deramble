@@ -4,7 +4,7 @@ Dictation for the Mac menu bar. Hold a key, speak, let go, and your words appear
 
 Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leaves the machine and is never written to disk.
 
-**Status:** early. Raw dictation is built. A personal dictionary, history and text cleanup are next.
+**Status:** early. Dictation, a personal dictionary, snippets and history are built. Text cleanup (removing fillers and false starts) is next.
 
 ## Requirements
 
@@ -27,6 +27,33 @@ The speech model (about 480 MB) downloads from Hugging Face the first time, into
 Hold `§` (left of `1` on UK and ISO keyboards), speak, and let go. On keyboards without a `§` key the default is Caps Lock. You can choose another key in Settings.
 
 Quick taps are ignored. `Shift` + `§` still types `±`.
+
+`Ctrl` + `Option` + `V` pastes your last dictation again.
+
+## Dictionary and snippets
+
+Choose Open Dictionary in the menu to find two files you can edit in any text editor. Changes apply from your next dictation.
+
+`dictionary.json` fixes words the speech model gets wrong. Matching ignores capitals and only replaces whole words. The `vocabulary` list is saved for the cleanup step and does nothing yet.
+
+```json
+{
+  "replacements": { "git hub": "GitHub" },
+  "vocabulary": ["GitHub", "Parakeet"]
+}
+```
+
+`snippets.json` swaps a spoken phrase for longer text. It only works when the phrase is all you say.
+
+```json
+{ "insert email": "me@example.com" }
+```
+
+## History
+
+The text of your dictations is kept for 14 days in a file only your user account can read. You can change that, turn it off or delete everything under Settings, Privacy. Audio is never saved.
+
+Dictionary, snippets and history are stored in `~/Library/Application Support/Deramble`.
 
 ## Permissions
 
