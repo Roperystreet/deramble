@@ -2,6 +2,9 @@ import Foundation
 
 /// Carries out clear take-backs such as "okay, scrap that" without a model.
 ///
+/// When a replacement follows ("scrap that, I meant Thursday"), only part of the sentence was wrong. The two
+/// are joined into an ordinary correction for the model to work out.
+///
 /// Only acts when the phrase stands apart from the sentence around it. "We should scrap that." and
 /// "scrap that idea" are ordinary speech and are left for the model, or the reader, to make sense of.
 public enum SpokenCorrections {
@@ -20,12 +23,20 @@ public enum SpokenCorrections {
     private static let ownSentence = regex(
         #"(?<=^|[.!?]\s|[.!?]\s\s)(?:(?:scrap|delete|strike|ignore|forget|undo) \#(object)(?=\s*(?:[.!]|$))|scrap \#(object)(?=\s*,)|i did ?n[o'’]?t mean that(?=\s*(?:[.!]|$)))"#)
 
+    /// Short, so that a new thought such as "make it clear to everyone that…" isn't taken for one.
+    private static let replacement = regex(#"^(?:I meant(?:\s+[^\s.!?]+){1,8}|make it(?:\s+[^\s.!?]+){1,3})(?=[.!?]|$)"#)
+
     public static func apply(to text: String) -> String {
         var text = text
         // Each pass removes a command, so this always ends.
         while let (range, reach) = firstCommand(in: text) {
-            var kept = reach == .everything ? "" : withoutLastSentence(String(text[..<range.lowerBound]))
+            let before = String(text[..<range.lowerBound])
             var rest = String(text[range.upperBound...].drop { ".,!;? ".contains($0) })
+            if reach == .lastSentence, let joined = joining(before, replacement: rest) {
+                text = joined
+                continue
+            }
+            var kept = reach == .everything ? "" : withoutLastSentence(before)
             if kept.isEmpty || ".!?".contains(kept.last!), let first = rest.first {
                 rest = first.uppercased() + rest.dropFirst()
             }
@@ -33,6 +44,24 @@ public enum SpokenCorrections {
             text = kept + rest
         }
         return text
+    }
+
+    /// "Is it Friday?" and "I meant Thursday." become "Is it Friday, no, I meant Thursday?"
+    private static func joining(_ before: String, replacement rest: String) -> String? {
+        guard let match = replacement.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)),
+            let range = Range(match.range, in: rest)
+        else { return nil }
+        var sentence = before.trimmingCharacters(in: .whitespacesAndNewlines)
+        while sentence.last == "," { sentence.removeLast() }
+        guard !sentence.isEmpty else { return nil }
+        var ending = rest[range.upperBound...].first.map(String.init) ?? ""
+        if let last = sentence.last, ".!?".contains(last) {
+            sentence.removeLast()
+            ending = String(last)
+        }
+        let new = rest[range]
+        let joined = new.hasPrefix("I") ? String(new) : new.prefix(1).lowercased() + new.dropFirst()
+        return "\(sentence), no, \(joined)\(ending)\(rest[range.upperBound...].dropFirst())"
     }
 
     private static func firstCommand(in text: String) -> (Range<String.Index>, Reach)? {

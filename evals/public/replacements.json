@@ -1,0 +1,10 @@
+[
+  {"name": "scrap that, I meant a day", "mode": "chat", "heard": "Um wait, is it okay if we move the call to Friday? Sorry, no, scrap that. I meant Thursday.", "include": ["is it okay if we move the call to thursday?"], "exclude": ["friday", "scrap", "i meant"]},
+  {"name": "I meant a person", "mode": "chat", "heard": "Can you send the slides to Sam? No, scrap that. I meant Alex.", "include": ["send the slides to alex"], "exclude": ["sam", "scrap", "i meant"]},
+  {"name": "make it a number", "mode": "email", "heard": "Please book a table for six. Actually, scrap that. Make it eight.", "include": ["book a table for"], "exclude": ["six", "6", "scrap", "make it"]},
+  {"name": "didn't mean that, I meant", "mode": "email", "heard": "The invoice is due on Monday. Sorry, I didn't mean that. I meant Tuesday.", "include": ["the invoice is due on tuesday"], "exclude": ["monday", "i meant"]},
+  {"name": "earlier sentences kept", "mode": "document", "heard": "The room is booked. Lunch is at twelve. No, scrap that, I meant one. Bring your laptop.", "include": ["the room is booked", "lunch is at", "bring your laptop"], "exclude": ["twelve", "12", "i meant"]},
+  {"name": "I meant a whole sentence", "mode": "chat", "heard": "Use the blue one. No, scrap that. I meant use the green one.", "include": ["use the green one"], "exclude": ["blue", "i meant"]},
+  {"name": "new sentence, not a replacement", "mode": "chat", "heard": "Use the blue one. No, scrap that. Use the green one.", "accept": ["Use the green one."]},
+  {"name": "make it, but a new thought", "mode": "chat", "heard": "We should cancel the order. No, scrap that. Make it clear to everyone that the order is still going ahead.", "include": ["make it clear to everyone"], "exclude": ["cancel", "scrap"]}
+]

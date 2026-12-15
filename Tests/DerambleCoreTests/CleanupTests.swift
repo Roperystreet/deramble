@@ -124,6 +124,12 @@ import Testing
         ("Scrap that, let's use green.", "Let's use green."),
         ("One is here. Two is here. Three is, no scrap that, four.", "One is here. Two is here. Four."),
         ("One is here. Two is here. Three is here. Scrap that.", "One is here. Two is here."),
+        ("Move it to Friday? Sorry, no, scrap that. I meant Thursday.", "Move it to Friday, no, I meant Thursday?"),
+        ("All set. Lunch is at two. No, scrap that, I meant one. Bye.", "All set. Lunch is at two, no, I meant one. Bye."),
+        ("Book for six. Actually, scrap that. Make it eight", "Book for six, no, make it eight."),
+        ("Cancel it. No, scrap that. Make it clear that we're still going.", "Make it clear that we're still going."),
+        ("The launch is late. Scrap all of that. I meant Thursday.", "I meant Thursday."),
+        ("Scrap that. I meant Thursday.", "I meant Thursday."),
     ])
     func carriesOutClearCommands(heard: String, expected: String) {
         #expect(SpokenCorrections.apply(to: heard) == expected)
