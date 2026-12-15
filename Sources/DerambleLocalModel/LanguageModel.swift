@@ -15,17 +15,18 @@ final class LanguageModel {
         }
     }
 
-    private static let contextSize = 8192
     private static let batchSize = 512
 
     private let model: OpaquePointer
     private let context: OpaquePointer
     private let vocabulary: OpaquePointer
     private let sampler: UnsafeMutablePointer<llama_sampler>
+    private let contextSize: Int
     private var openingCount = 0
 
     /// Loads the model and reads `opening`, the instructions and examples shared by every request.
-    init(file: URL, opening: String) throws {
+    /// `contextSize` is the most it can hold, in tokens, counting the reply. Memory use grows with it.
+    init(file: URL, opening: String, contextSize: Int) throws {
         llama_log_set({ _, _, _ in }, nil)
         llama_backend_init()
 
@@ -34,7 +35,7 @@ final class LanguageModel {
         guard let model = llama_model_load_from_file(file.path, modelOptions) else { throw Failure.couldNotLoad }
 
         var options = llama_context_default_params()
-        options.n_ctx = UInt32(Self.contextSize)
+        options.n_ctx = UInt32(contextSize)
         options.n_batch = UInt32(Self.batchSize)
         options.n_seq_max = 1
         // Gemma's sliding window would otherwise forget the opening, and it would be read again every time.
@@ -43,6 +44,7 @@ final class LanguageModel {
             llama_model_free(model)
             throw Failure.couldNotLoad
         }
+        self.contextSize = contextSize
         self.model = model
         self.context = context
         vocabulary = llama_model_get_vocab(model)
@@ -64,7 +66,7 @@ final class LanguageModel {
     func reply(to message: String, stop: String, limit: Int, shouldStop: () -> Bool) throws -> String {
         guard llama_memory_seq_rm(llama_get_memory(context), 0, Int32(openingCount), -1) else { throw Failure.failed }
         var tokens = tokenize(message, isStart: false)
-        guard openingCount + tokens.count + limit <= Self.contextSize else { throw Failure.tooLong }
+        guard openingCount + tokens.count + limit <= contextSize else { throw Failure.tooLong }
         try read(&tokens)
 
         // Characters can be split across tokens, so collect bytes and decode them together.

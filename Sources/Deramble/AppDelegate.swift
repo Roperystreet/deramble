@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        dictation.stopListening()
+        dictation.shutDown()
     }
 
     /// Opening the app again, from Finder say, is the only way in if the menu bar icon is hidden.
@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let status = NSMenuItem(title: dictation.statusLine, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
-        if settings.cleanup, settings.engine == .onDevice, !GemmaModel.isDownloaded {
+        if settings.cleanup, let model = settings.engine.model, !model.isDownloaded {
             menu.addItem(item("Download the cleanup model…", #selector(showSettings)))
         } else if settings.cleanup, let problem = dictation.cleanupProblem {
             menu.addItem(item("Last dictation wasn't cleaned up: \(problem)", #selector(showSettings)))

@@ -18,8 +18,12 @@ if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.
 // `Deramble --check-cleanup evals/public/cases.json` scores the cleanup rules.
 if let flag = CommandLine.arguments.firstIndex(of: "--check-cleanup"), CommandLine.arguments.count > flag + 1 {
     let url = URL(filePath: CommandLine.arguments[flag + 1])
+    let engine: CleanupEngine =
+        if CommandLine.arguments.contains("--claude") { .claude }
+        else if CommandLine.arguments.contains("--light") { .light }
+        else { .full }
     Task.detached {
-        do { try await CheckCleanupCommand.run(url, useClaude: CommandLine.arguments.contains("--claude")) } catch { print(error.localizedDescription) }
+        do { try await CheckCleanupCommand.run(url, engine: engine) } catch { print(error.localizedDescription) }
         exit(0)
     }
     dispatchMain()

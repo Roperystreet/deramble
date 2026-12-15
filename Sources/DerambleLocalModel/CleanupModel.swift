@@ -2,40 +2,93 @@ import CryptoKit
 import DerambleCore
 import Foundation
 
-/// The cleanup model file: where it lives, and how to fetch it.
-public enum GemmaModel {
-    public static let name = "Gemma 4 E4B"
-    public static let downloadSize = "5.2 GB"
+/// The models that can tidy dictation on this Mac: what they are, where they live, and how to fetch them.
+public enum CleanupModel: CaseIterable, Sendable {
+    /// Best results, but needs a lot of memory.
+    case full
+    /// Built only for tidying dictation. Quick and small, with `LightTidy` covering what it can't do.
+    case light
 
-    private static let fileName = "gemma-4-E4B_q4_0-it.gguf"
-    private static let bytes = 5_154_941_280
-    private static let checksum = "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee"
+    public var name: String {
+        switch self {
+        case .full: "Gemma 4 E4B"
+        case .light: "Cleanup 1 by Spokenly"
+        }
+    }
+
+    public var downloadSize: String {
+        switch self {
+        case .full: "5.2 GB"
+        case .light: "640 MB"
+        }
+    }
+
+    /// Measured while tidying, with the model's file counted.
+    public var memory: String {
+        switch self {
+        case .full: "6 GB"
+        case .light: "1.3 GB"
+        }
+    }
+
+    private var fileName: String {
+        switch self {
+        case .full: "gemma-4-E4B_q4_0-it.gguf"
+        case .light: "cleanup-1-q8_0.gguf"
+        }
+    }
+
+    private var bytes: Int {
+        switch self {
+        case .full: 5_154_941_280
+        case .light: 639_442_784
+        }
+    }
+
+    private var checksum: String {
+        switch self {
+        case .full: "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee"
+        case .light: "66509e0fe1578d2ac4b0773c79a6c83e8d6f218618dfe11e4532beacd999b6e8"
+        }
+    }
+
     /// Pinned to one revision, so everyone gets the file the cleanup rules were tested with.
-    private static let source = URL(
-        string: "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/\(fileName)")!
+    private var source: URL {
+        let revision =
+            switch self {
+            case .full: "google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c"
+            case .light: "spokenly/cleanup-1-gguf/resolve/79936c95e5c0ea9162ae7a435e64cb3127020e36"
+            }
+        return URL(string: "https://huggingface.co/\(revision)/\(fileName)")!
+    }
 
-    static let folder = AppPaths.models.appending(path: "gemma", directoryHint: .isDirectory)
-    static let file = folder.appending(path: fileName)
+    private var folder: URL {
+        AppPaths.models.appending(path: self == .full ? "gemma" : "cleanup-1", directoryHint: .isDirectory)
+    }
+    var file: URL { folder.appending(path: fileName) }
 
-    public static var isDownloaded: Bool {
+    public var isDownloaded: Bool {
         (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) == bytes
     }
+
+    /// The best model that is ready to use.
+    public static var bestDownloaded: CleanupModel? { allCases.first(where: \.isDownloaded) }
 
     public struct DamagedDownload: LocalizedError {
         public var errorDescription: String? { "The download was damaged. Please try again" }
     }
 
     /// Reports progress from 0 to 1.
-    public static func download(progress: @escaping @Sendable (Double) -> Void) async throws {
+    public func download(progress: @escaping @Sendable (Double) -> Void) async throws {
         let temporary = try await Download(progress: progress).run(source)
         defer { try? FileManager.default.removeItem(at: temporary) }
-        guard try sha256(of: temporary) == checksum else { throw DamagedDownload() }
+        guard try Self.sha256(of: temporary) == checksum else { throw DamagedDownload() }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: temporary, to: file)
     }
 
-    public static func delete() throws {
+    public func delete() throws {
         try FileManager.default.removeItem(at: file)
     }
 

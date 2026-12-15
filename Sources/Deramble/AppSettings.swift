@@ -1,10 +1,22 @@
 import Carbon.HIToolbox
 import DerambleCore
+import DerambleLocalModel
 import ServiceManagement
 import SwiftUI
 
 enum CleanupEngine: String, CaseIterable {
-    case onDevice, claude
+    /// Saved under its old name, from when there was only one model.
+    case full = "onDevice"
+    case light, claude
+
+    /// The model on this Mac that it uses. Nil for Claude.
+    var model: CleanupModel? {
+        switch self {
+        case .full: .full
+        case .light: .light
+        case .claude: nil
+        }
+    }
 }
 
 @MainActor
@@ -35,7 +47,7 @@ final class AppSettings: ObservableObject {
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         microphoneID = defaults.string(forKey: "microphoneID")
         cleanup = defaults.object(forKey: "cleanup") as? Bool ?? true
-        engine = defaults.string(forKey: "cleanupEngine").flatMap(CleanupEngine.init) ?? .onDevice
+        engine = defaults.string(forKey: "cleanupEngine").flatMap(CleanupEngine.init) ?? .full
         retention = (defaults.object(forKey: "historyDays") as? Int).flatMap(HistoryRetention.init) ?? .fortnight
     }
 

@@ -2,7 +2,7 @@
 
 Dictation for the Mac menu bar. Hold a key, speak, let go, and your words appear at the cursor in whatever app you are using.
 
-Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leaves the machine and is never written to disk. A second model on your Mac, Gemma 4, tidies the text. You can use Claude Haiku instead with your own API key. Unless you choose that, nothing you say is sent anywhere.
+Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leaves the machine and is never written to disk. A second model on your Mac tidies the text. You can use Claude Haiku instead with your own API key. Unless you choose that, nothing you say is sent anywhere.
 
 **Status:** early. Dictation, a personal dictionary, snippets, history and cleanup are built.
 
@@ -10,8 +10,8 @@ Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leave
 
 - A Mac with Apple Silicon, on macOS 14 or later
 - Xcode 26 or later, signed in with an Apple ID (a free one works)
-- About 500 MB of disk space for the speech model, and 5.2 GB for the cleanup model if you want it
-- 16 GB of memory or more for on-device cleanup
+- About 500 MB of disk space for the speech model
+- For on-device cleanup, another 640 MB for the light model, or 5.2 GB and at least 16 GB of memory for the full one
 
 The Xcode command line tools alone can also build it, but the app comes out larger and macOS forgets its permissions after each build.
 
@@ -35,7 +35,7 @@ Quick taps are ignored. `Shift` + `§` still types `±`.
 
 ## Cleanup
 
-Download the cleanup model under Settings, Cleanup. It removes fillers, fixes punctuation and follows corrections you say out loud:
+Choose and download a cleanup model under Settings, Cleanup. It removes fillers, fixes punctuation and follows corrections you say out loud:
 
 | You say | You get |
 |---|---|
@@ -47,13 +47,25 @@ Say only "scrap that" or "I didn't mean that" straight after a dictation and the
 
 Clear commands such as "okay, scrap that" are carried out by plain code, so they work even without a model. Sentences like "we should scrap that idea" are left alone.
 
-The model uses about 5 GB of memory while you are dictating and unloads after 10 idle minutes.
+### Full or light
+
+| | Full | Light |
+|---|---|---|
+| Model | Gemma 4 E4B | Cleanup 1 by Spokenly |
+| Download | 5.2 GB | 640 MB |
+| Memory while dictating | about 6 GB | about 1.3 GB |
+| Typical time to tidy (M1 Pro) | 0.6 s | 0.1 s |
+| Test dictations passed | 84 of 91 | 83 of 91 |
+
+They do about as well on short, clear dictation. Light is less careful with names, rambling sentences and sentences broken up by long pauses. It can't follow instructions, so code handles fillers, "new line", numbered lists and currency around it. That code was written with most of these tests in view, so expect the gap to be a little wider in real use.
+
+Either model unloads after 10 idle minutes.
 
 ### Using Claude instead
 
 Choose Claude Haiku under Settings, Cleanup and add an Anthropic API key, which is kept in your keychain.
 
-Each request sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before the cursor. If Claude can't be reached, the on-device model takes over if you have downloaded it.
+Each request sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before the cursor. If Claude can't be reached, a model on your Mac takes over if you have downloaded one.
 
 ### Styles
 
@@ -99,9 +111,9 @@ Dictionary, snippets and history are stored in `~/Library/Application Support/De
 ./scripts/build-app.sh     # build/Deramble.app
 ./scripts/test.sh          # unit tests
 build/Deramble.app/Contents/MacOS/Deramble --transcribe speech.wav   # speech engine only, 16 kHz mono
-build/Deramble.app/Contents/MacOS/Deramble --check-cleanup evals/public/cases.json   # scores cleanup, add --claude to test Claude
+build/Deramble.app/Contents/MacOS/Deramble --check-cleanup evals/public/cases.json   # scores cleanup, add --light or --claude to test those
 ```
 
 ## Licence
 
-MIT. Speech recognition uses [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0). Cleanup uses [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and Google's Gemma 4 E4B (Apache 2.0).
+MIT. Speech recognition uses [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0). Cleanup uses [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) with Google's Gemma 4 E4B (Apache 2.0) or [Cleanup 1](https://huggingface.co/spokenly/cleanup-1) by Spokenly (Apache 2.0).

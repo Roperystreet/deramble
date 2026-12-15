@@ -100,6 +100,17 @@ final class DictationController {
         CapsLockRemap.set(enabled: false)
     }
 
+    /// Call before quitting. Waits for the cleanup model to unload, which is instant unless it is busy.
+    func shutDown() {
+        stopListening()
+        let unloaded = DispatchSemaphore(value: 0)
+        Task.detached { [localCleaner] in
+            await localCleaner.unload()
+            unloaded.signal()
+        }
+        _ = unloaded.wait(timeout: .now() + 10)
+    }
+
     func keySettingsChanged() {
         guard let tap else { return }
         tap.update(key: settings.holdKey, tapPassthrough: settings.tapPassthrough)
@@ -184,8 +195,8 @@ final class DictationController {
     private func warmUp() {
         let transcriber = transcriber!
         Task { try? await transcriber.prepare() }
-        if settings.cleanup, settings.engine == .onDevice, GemmaModel.isDownloaded {
-            Task { [localCleaner] in try? await localCleaner.prepare() }
+        if settings.cleanup, let model = settings.engine.model, model.isDownloaded {
+            Task { [localCleaner] in try? await localCleaner.prepare(model) }
         }
         guard Permissions.microphone == .authorized else { return }
         let recorder = AudioRecorder(microphoneID: settings.microphoneID) { [weak self] level in
@@ -336,13 +347,14 @@ final class DictationController {
 
     /// Claude falls back to the on-device model. The on-device model never falls back to Claude.
     private func clean(_ request: CleanupRequest) async throws -> String {
-        guard settings.engine == .claude else { return try await localCleaner.clean(request) }
+        if let model = settings.engine.model { return try await localCleaner.clean(request, with: model) }
         do {
             guard let key = settings.apiKey else { throw MissingKey() }
             return try await ClaudeCleaner(key: key).clean(request)
-        } catch let error where !(error is Guardrails.Rejection) && GemmaModel.isDownloaded {
+        } catch {
+            guard !(error is Guardrails.Rejection), let model = CleanupModel.bestDownloaded else { throw error }
             log.error("Claude unavailable, cleaning up on this Mac: \(error.localizedDescription, privacy: .public)")
-            return try await localCleaner.clean(request)
+            return try await localCleaner.clean(request, with: model)
         }
     }
 

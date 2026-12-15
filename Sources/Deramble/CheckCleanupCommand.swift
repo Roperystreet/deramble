@@ -2,8 +2,8 @@ import DerambleCore
 import DerambleLocalModel
 import Foundation
 
-/// `--check-cleanup cases.json` runs the cleanup cases and prints a score. Uses the on-device model,
-/// or Claude and the saved API key with `--claude`.
+/// `--check-cleanup cases.json` runs the cleanup cases and prints a score. Uses the full on-device model,
+/// the light one with `--light`, or Claude and the saved API key with `--claude`.
 enum CheckCleanupCommand {
     struct MissingKey: LocalizedError {
         var errorDescription: String? { "Save an API key in Deramble's settings first" }
@@ -32,16 +32,16 @@ enum CheckCleanupCommand {
         }
     }
 
-    static func run(_ file: URL, useClaude: Bool) async throws {
+    static func run(_ file: URL, engine: CleanupEngine) async throws {
         let clean: (CleanupRequest) async throws -> String
-        if useClaude {
+        let cleaner = LocalCleaner()
+        if let model = engine.model {
+            let loading = try await ContinuousClock().measure { try await cleaner.prepare(model) }
+            print("Model loaded in \(loading)")
+            clean = { try await cleaner.clean($0, with: model) }
+        } else {
             guard let key = APIKeyStore.load() else { throw MissingKey() }
             clean = ClaudeCleaner(key: key).clean
-        } else {
-            let cleaner = LocalCleaner()
-            let loading = try await ContinuousClock().measure { try await cleaner.prepare() }
-            print("Model loaded in \(loading)")
-            clean = { try await cleaner.clean($0) }
         }
         let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: file))
         var passed = 0
@@ -68,5 +68,6 @@ enum CheckCleanupCommand {
         }
         let median = times.sorted()[times.count / 2]
         print("\n\(passed) of \(cases.count) passed. Typical time \(median)")
+        await cleaner.unload()
     }
 }

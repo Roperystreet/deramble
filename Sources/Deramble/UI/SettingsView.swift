@@ -37,13 +37,16 @@ private struct CleanupSettings: View {
             if settings.cleanup {
                 Section {
                     Picker("Clean up with", selection: $settings.engine) {
-                        Text("\(GemmaModel.name), on this Mac").tag(CleanupEngine.onDevice)
+                        Text("Full, on this Mac").tag(CleanupEngine.full)
+                        Text("Light, on this Mac").tag(CleanupEngine.light)
                         Text("Claude Haiku, online").tag(CleanupEngine.claude)
                     }
                 }
-                switch settings.engine {
-                case .onDevice: LocalModelSection()
-                case .claude: claudeSection
+                if let model = settings.engine.model {
+                    // A new identity for each model, so one's download doesn't show under the other.
+                    LocalModelSection(model: model).id(model)
+                } else {
+                    claudeSection
                 }
             }
         }
@@ -73,7 +76,7 @@ private struct CleanupSettings: View {
                 }
             }
         } footer: {
-            Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. If Claude can't be reached, the on-device model is used if you have downloaded it.")
+            Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. If Claude can't be reached, a model on this Mac is used if you have downloaded one.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,10 +118,17 @@ private struct CleanupSettings: View {
 }
 
 private struct LocalModelSection: View {
-    @State private var isDownloaded = GemmaModel.isDownloaded
+    let model: CleanupModel
+    @State private var isDownloaded: Bool
+    @State private var isConfirming = false
     @State private var progress: Double?
     @State private var problem: String?
     @State private var download: Task<Void, Never>?
+
+    init(model: CleanupModel) {
+        self.model = model
+        _isDownloaded = State(initialValue: model.isDownloaded)
+    }
 
     var body: some View {
         Section {
@@ -129,22 +139,38 @@ private struct LocalModelSection: View {
                     Button("Cancel") { download?.cancel() }
                 }
             } else {
-                LabeledContent(GemmaModel.name) {
+                LabeledContent(model.name) {
                     if isDownloaded {
                         Text("Ready")
+                        Button("Delete…") { isConfirming = true }
                     } else {
-                        Button("Download (\(GemmaModel.downloadSize))", action: start)
+                        Button("Download (\(model.downloadSize))", action: start)
                     }
                 }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
         } footer: {
-            Text("Nothing you say leaves this Mac. The model uses about 5 GB of memory while you are dictating and unloads after 10 minutes.")
+            Text("\(advice) Nothing you say leaves this Mac. The model uses about \(model.memory) of memory while you are dictating and unloads after 10 minutes.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onDisappear { download?.cancel() }
+        .confirmationDialog("Delete \(model.name)?", isPresented: $isConfirming) {
+            Button("Delete", role: .destructive) {
+                do { try model.delete() } catch { problem = error.localizedDescription }
+                isDownloaded = model.isDownloaded
+            }
+        } message: {
+            Text("This frees \(model.downloadSize). You can download it again later.")
+        }
+    }
+
+    private var advice: String {
+        switch model {
+        case .full: "The most accurate choice, best with 16 GB of memory or more."
+        case .light: "Quicker, and easier on your Mac. It follows corrections well, but is less careful with names and rambling sentences."
+        }
     }
 
     private func start() {
@@ -152,12 +178,12 @@ private struct LocalModelSection: View {
         progress = 0
         download = Task {
             do {
-                try await GemmaModel.download { fraction in Task { @MainActor in if progress != nil { progress = fraction } } }
+                try await model.download { fraction in Task { @MainActor in if progress != nil { progress = fraction } } }
             } catch {
                 if !Task.isCancelled { problem = error.localizedDescription }
             }
             progress = nil
-            isDownloaded = GemmaModel.isDownloaded
+            isDownloaded = model.isDownloaded
         }
     }
 }
