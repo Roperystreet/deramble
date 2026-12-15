@@ -38,22 +38,22 @@ import Testing
 
     @Test(arguments: ["insert address", "Insert address.", "Insert, address!"])
     func triggerPastesTheExpansion(heard: String) {
-        #expect(TextProcessor.process(heard, dictionary: .init(), snippets: snippets) == "1 Example Street\nLondon")
+        #expect(TextProcessor.process(heard, dictionary: .init(), snippets: snippets) == .snippet("1 Example Street\nLondon"))
     }
 
     @Test func triggerInsideASentenceIsLeftAlone() {
         let heard = "Please insert address here."
-        #expect(TextProcessor.process(heard, dictionary: .init(), snippets: snippets) == heard)
+        #expect(TextProcessor.process(heard, dictionary: .init(), snippets: snippets) == .speech(heard))
     }
 
     @Test func dictionaryCanRepairATrigger() {
         let dictionary = PersonalDictionary(replacements: ["a dress": "address"])
-        #expect(TextProcessor.process("Insert a dress.", dictionary: dictionary, snippets: snippets) == "1 Example Street\nLondon")
+        #expect(TextProcessor.process("Insert a dress.", dictionary: dictionary, snippets: snippets) == .snippet("1 Example Street\nLondon"))
     }
 
     @Test func expansionsAreNotRewrittenByTheDictionary() {
         let dictionary = PersonalDictionary(replacements: ["london": "Paris"])
-        #expect(TextProcessor.process("insert address", dictionary: dictionary, snippets: snippets).hasSuffix("London"))
+        #expect(TextProcessor.process("insert address", dictionary: dictionary, snippets: snippets) == .snippet("1 Example Street\nLondon"))
     }
 
     @Test func punctuationAloneIsNotATrigger() {

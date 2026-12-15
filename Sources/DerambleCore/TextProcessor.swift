@@ -1,9 +1,17 @@
-/// Turns what the speech model heard into what gets pasted.
+/// Applies the user's dictionary and snippets to what the speech model heard.
 public enum TextProcessor {
-    public static func process(_ heard: String, dictionary: PersonalDictionary, snippets: Snippets) -> String {
-        if let expansion = snippets.expansion(for: heard) { return expansion }
+    public enum Result: Equatable, Sendable {
+        /// Paste exactly this.
+        case snippet(String)
+        /// Ordinary speech, ready for cleanup.
+        case speech(String)
+    }
+
+    public static func process(_ heard: String, dictionary: PersonalDictionary, snippets: Snippets) -> Result {
+        if let expansion = snippets.expansion(for: heard) { return .snippet(expansion) }
         let corrected = dictionary.apply(to: heard)
         // A trigger can contain a word the dictionary had to fix first.
-        return snippets.expansion(for: corrected) ?? corrected
+        if let expansion = snippets.expansion(for: corrected) { return .snippet(expansion) }
+        return .speech(corrected)
     }
 }

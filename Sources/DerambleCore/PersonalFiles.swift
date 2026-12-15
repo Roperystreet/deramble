@@ -7,11 +7,14 @@ public struct PersonalFiles: Sendable {
 
     public private(set) var dictionary = PersonalDictionary()
     public private(set) var snippets = Snippets()
+    /// Cleanup modes the user has set for particular apps, by bundle ID.
+    public private(set) var appModes: [String: AppMode] = [:]
     /// The names of files that contain a mistake. The last version that worked stays in use.
     public private(set) var unreadable: [String] = []
 
     public static let dictionaryName = "dictionary.json"
     public static let snippetsName = "snippets.json"
+    public static let appModesName = "app-modes.json"
 
     public init(folder: URL = AppPaths.support) {
         self.folder = folder
@@ -21,12 +24,13 @@ public struct PersonalFiles: Sendable {
         unreadable = []
         dictionary = load(Self.dictionaryName, missing: PersonalDictionary(), current: dictionary)
         snippets = load(Self.snippetsName, missing: Snippets(), current: snippets)
+        appModes = load(Self.appModesName, missing: [:], current: appModes)
     }
 
     /// Starts each missing file from its example. Never overwrites an existing one.
     public func createMissing(from examples: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in [Self.dictionaryName, Self.snippetsName] {
+        for name in [Self.dictionaryName, Self.snippetsName, Self.appModesName] {
             let example = examples.appending(path: name.replacingOccurrences(of: ".json", with: ".example.json"))
             // copyItem fails if the destination exists, which is what we want.
             try? FileManager.default.copyItem(at: example, to: folder.appending(path: name))
