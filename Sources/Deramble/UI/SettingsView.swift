@@ -54,6 +54,7 @@ private struct CleanupSettings: View {
             } footer: {
                 Text("Cleanup uses Claude Haiku and is billed to the Console account the key belongs to. For each dictation it sends Anthropic the text you spoke, your vocabulary list, the app's name and window title, any selected text, and up to 500 characters before your cursor. Audio is never sent. Without a key, text is pasted as it was heard.")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
