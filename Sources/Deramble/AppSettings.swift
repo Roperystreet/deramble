@@ -8,9 +8,11 @@ final class AppSettings: ObservableObject {
     @Published var holdKey: HoldKey { didSet { save(); onKeyChange?() } }
     @Published var tapPassthrough: Bool { didSet { save(); onKeyChange?() } }
     @Published var sounds: Bool { didSet { save() } }
+    @Published var retention: HistoryRetention { didSet { save(); onRetentionChange?() } }
     @Published private(set) var launchAtLoginError: String?
 
     var onKeyChange: (() -> Void)?
+    var onRetentionChange: (() -> Void)?
 
     static let hasSectionKey = KBGetLayoutType(Int16(LMGetKbdType())) == UInt32(kKeyboardISO)
 
@@ -21,6 +23,7 @@ final class AppSettings: ObservableObject {
         holdKey = saved ?? .standard(isISOKeyboard: Self.hasSectionKey)
         tapPassthrough = defaults.bool(forKey: "tapPassthrough")
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
+        retention = (defaults.object(forKey: "historyDays") as? Int).flatMap(HistoryRetention.init) ?? .fortnight
     }
 
     /// macOS owns this setting, so read it fresh: the user can also change it in System Settings.
@@ -41,5 +44,6 @@ final class AppSettings: ObservableObject {
         defaults.set(try? JSONEncoder().encode(holdKey), forKey: "holdKey")
         defaults.set(tapPassthrough, forKey: "tapPassthrough")
         defaults.set(sounds, forKey: "sounds")
+        defaults.set(retention.rawValue, forKey: "historyDays")
     }
 }

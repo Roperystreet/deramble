@@ -8,6 +8,7 @@ import OSLog
 final class DictationController {
     private let settings: AppSettings
     private let pill = PillWindow()
+    let history = History()
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Deramble", category: "dictation")
 
     private var transcriber: Transcriber!
@@ -17,6 +18,10 @@ final class DictationController {
     private var isWaitingForText = false
     /// Utterances are pasted in the order they were spoken, one at a time.
     private var pipeline: Task<Void, Never>?
+    private var files = PersonalFiles()
+    private var lastText: String?
+    /// Mistakes already pointed out, so the pill doesn't nag after every dictation.
+    private var reportedMistakes: [String] = []
 
     private(set) var modelStatus = Transcriber.Status.unloaded
     var onNeedsPermission: (() -> Void)?
@@ -29,6 +34,22 @@ final class DictationController {
     }
 
     var isListening: Bool { tap != nil }
+
+    /// Names of hand-edited files that contain a mistake.
+    var unreadableFiles: [String] {
+        files.reload()
+        return files.unreadable
+    }
+
+    /// Gets the personal files and history ready. Call once at launch.
+    func prepareStorage() {
+        if let examples = Bundle.main.resourceURL { files.createMissing(from: examples) }
+        applyRetention()
+        Task {
+            let latest = try? await history.entries(limit: 1).first?.text
+            if lastText == nil { lastText = latest }
+        }
+    }
 
     var statusLine: String {
         if !Permissions.accessibility || tap == nil { return "Needs permission" }
@@ -76,6 +97,62 @@ final class DictationController {
         guard let tap else { return }
         tap.update(key: settings.holdKey, tapPassthrough: settings.tapPassthrough)
         CapsLockRemap.set(enabled: settings.holdKey.isCapsLock)
+    }
+
+    // MARK: - Re-paste and history
+
+    var canRepaste: Bool { lastText != nil }
+
+    func repasteLast() {
+        guard Permissions.accessibility else {
+            onNeedsPermission?()
+            return
+        }
+        enqueue { [self] in
+            await GlobalShortcut.waitForRelease()
+            guard let lastText else {
+                showMessage("Nothing to paste yet")
+                return
+            }
+            do { try await Paster.insert(lastText).value } catch { showMessage(error.localizedDescription) }
+        }
+    }
+
+    func applyRetention() {
+        guard let cutoff = settings.retention.cutoff() else { return }
+        Task {
+            do { try await history.deleteEntries(before: cutoff) } catch { report(error) }
+            NotificationCenter.default.post(name: .historyChanged, object: nil)
+        }
+    }
+
+    func deleteHistory() async throws {
+        lastText = nil
+        try await history.deleteAll()
+        NotificationCenter.default.post(name: .historyChanged, object: nil)
+    }
+
+    private func save(_ entry: HistoryEntry) async {
+        guard settings.retention != .none else { return }
+        do {
+            try await history.add(entry)
+            if let cutoff = settings.retention.cutoff() { try await history.deleteEntries(before: cutoff) }
+            NotificationCenter.default.post(name: .historyChanged, object: nil)
+        } catch {
+            report(error)
+        }
+    }
+
+    private func report(_ error: any Error) {
+        log.error("\(error.localizedDescription, privacy: .public)")
+    }
+
+    private func enqueue(_ work: @escaping @MainActor () async -> Void) {
+        let previous = pipeline
+        pipeline = Task {
+            await previous?.value
+            await work()
+        }
     }
 
     private func lostPermission() {
@@ -137,11 +214,7 @@ final class DictationController {
         play("Bottle")
         pill.show(busyState)
 
-        let previous = pipeline
-        pipeline = Task {
-            await previous?.value
-            await transcribeAndPaste(recorder, released: released)
-        }
+        enqueue { [self] in await transcribeAndPaste(recorder, released: released) }
     }
 
     private func transcribeAndPaste(_ recorder: AudioRecorder, released: ContinuousClock.Instant) async {
@@ -152,27 +225,47 @@ final class DictationController {
                 return
             }
             let captured = ContinuousClock.now
-            let text = try await waitForText(samples)
+            let heard = try await waitForText(samples)
             let transcribed = ContinuousClock.now
-            guard !text.isEmpty else {
+            guard !heard.isEmpty else {
                 showMessage("Didn't catch that")
                 return
             }
+            files.reload()
+            let text = TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets)
+            let app = NSWorkspace.shared.frontmostApplication
             let restored = try Paster.insert(text)
+            let finished = ContinuousClock.now
+            lastText = text
             if !isRecording { pill.hide() }
+            reportMistakes()
             // Timings only. What was said is never logged.
             log.info(
                 """
                 \(Double(samples.count) / 16_000, format: .fixed(precision: 1), privacy: .public) s of audio: \
                 capture \(captured - released, privacy: .public), \
                 speech \(transcribed - captured, privacy: .public), \
-                total \(ContinuousClock.now - released, privacy: .public)
+                total \(finished - released, privacy: .public)
                 """)
+            await save(
+                HistoryEntry(
+                    raw: heard, text: text, appName: app?.localizedName ?? "Unknown app",
+                    bundleID: app?.bundleIdentifier ?? "",
+                    timings: .init(
+                        audio: Double(samples.count) / 16_000, speech: (transcribed - captured) / .seconds(1),
+                        total: (finished - released) / .seconds(1))))
             await restored.value
         } catch {
             log.error("Dictation failed: \(error.localizedDescription, privacy: .public)")
             showMessage(error.localizedDescription)
         }
+    }
+
+    private func reportMistakes() {
+        if files.unreadable != reportedMistakes, let name = files.unreadable.first {
+            showMessage("\(name) has a mistake in it, so your last changes aren't in use")
+        }
+        reportedMistakes = files.unreadable
     }
 
     private func waitForText(_ samples: [Float]) async throws -> String {

@@ -1,4 +1,5 @@
 import AVFoundation
+import DerambleCore
 import DerambleSpeech
 
 enum TranscribeCommand {
@@ -18,10 +19,15 @@ enum TranscribeCommand {
         let clock = ContinuousClock()
         let load = try await clock.measure { try await transcriber.prepare() }
         print("Model loaded in \(load)")
+        var heard = ""
         for _ in 1...2 {
             let start = clock.now
             let text = try await transcriber.transcribe(samples)
             print("\(clock.now - start): \(text)")
+            heard = text
         }
+        var files = PersonalFiles()
+        files.reload()
+        print("Pasted as: \(TextProcessor.process(heard, dictionary: files.dictionary, snippets: files.snippets))")
     }
 }

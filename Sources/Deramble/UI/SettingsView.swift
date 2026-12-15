@@ -4,13 +4,57 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    let deleteHistory: () async throws -> Void
 
     var body: some View {
         TabView {
             GeneralSettings(settings: settings)
                 .tabItem { Label("General", systemImage: "gearshape") }
+            PrivacySettings(settings: settings, deleteHistory: deleteHistory)
+                .tabItem { Label("Privacy", systemImage: "hand.raised") }
         }
         .frame(width: 460, height: 300)
+    }
+}
+
+private struct PrivacySettings: View {
+    @ObservedObject var settings: AppSettings
+    let deleteHistory: () async throws -> Void
+
+    @State private var isConfirming = false
+    @State private var result: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: $settings.retention) {
+                    ForEach(HistoryRetention.allCases, id: \.self) { Text($0.label) }
+                } label: {
+                    Text("Keep history for")
+                    Text("The text of your dictations, stored only on this Mac. Audio is never saved. Choosing a shorter time deletes older entries straight away.")
+                }
+                LabeledContent {
+                    Button("Delete All History…", role: .destructive) { isConfirming = true }
+                } label: {
+                    if let result { Text(result).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog("Delete all history?", isPresented: $isConfirming) {
+            Button("Delete All", role: .destructive) {
+                Task {
+                    do {
+                        try await deleteHistory()
+                        result = "History deleted"
+                    } catch {
+                        result = error.localizedDescription
+                    }
+                }
+            }
+        } message: {
+            Text("This can't be undone.")
+        }
     }
 }
 

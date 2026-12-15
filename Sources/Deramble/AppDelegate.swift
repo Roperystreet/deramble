@@ -1,4 +1,5 @@
 import AppKit
+import DerambleCore
 import SwiftUI
 
 @MainActor
@@ -8,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
+    private var historyWindow: NSWindow?
+    private var repasteShortcut: GlobalShortcut?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -17,6 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
 
         settings.onKeyChange = { [weak self] in self?.dictation.keySettingsChanged() }
+        settings.onRetentionChange = { [weak self] in self?.dictation.applyRetention() }
+        repasteShortcut = GlobalShortcut { [weak self] in self?.dictation.repasteLast() }
+        dictation.prepareStorage()
         dictation.onNeedsPermission = { [weak self] in self?.showOnboarding() }
         dictation.startListening()
         if !Permissions.allGranted { showOnboarding() }
@@ -41,6 +47,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !Permissions.allGranted || !dictation.isListening {
             menu.addItem(item("Set up permissions…", #selector(showOnboarding)))
         }
+        let repaste = item("Re-paste Last", #selector(repasteLast), key: "v")
+        repaste.keyEquivalentModifierMask = [.control, .option]
+        if !dictation.canRepaste { repaste.action = nil }
+        menu.addItem(repaste)
+        menu.addItem(item("History…", #selector(showHistory)))
+        menu.addItem(item("Open Dictionary", #selector(openDictionary)))
+        for name in dictation.unreadableFiles {
+            menu.addItem(item("⚠︎ Fix the mistake in \(name)…", #selector(openDictionary)))
+        }
+        menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Deramble", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
@@ -52,8 +68,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    @objc private func repasteLast() { dictation.repasteLast() }
+
+    /// Shows the folder holding the dictionary and snippets in Finder.
+    @objc private func openDictionary() {
+        NSWorkspace.shared.activateFileViewerSelecting([AppPaths.support.appending(path: PersonalFiles.dictionaryName)])
+    }
+
+    @objc private func showHistory() {
+        present(&historyWindow, title: "Deramble History", resizable: true) { HistoryView(history: dictation.history) }
+    }
+
     @objc private func showSettings() {
-        present(&settingsWindow, title: "Deramble Settings") { SettingsView(settings: settings) }
+        present(&settingsWindow, title: "Deramble Settings") {
+            SettingsView(settings: settings) { [dictation] in try await dictation.deleteHistory() }
+        }
     }
 
     @objc private func showOnboarding() {
@@ -62,12 +91,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func present(_ window: inout NSWindow?, title: String, @ViewBuilder content: () -> some View) {
+    private func present(
+        _ window: inout NSWindow?, title: String, resizable: Bool = false, @ViewBuilder content: () -> some View
+    ) {
         if window?.isVisible != true {
             // Rebuilt each time, so a closed window costs no memory.
             let new = NSWindow(contentViewController: NSHostingController(rootView: content()))
             new.title = title
-            new.styleMask = [.titled, .closable]
+            new.styleMask = resizable ? [.titled, .closable, .resizable] : [.titled, .closable]
             new.isReleasedWhenClosed = false
             new.center()
             window = new

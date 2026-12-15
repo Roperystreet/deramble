@@ -9,7 +9,9 @@ binary="$(swift build -c release --show-bin-path)/Deramble"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp Resources/*.example.json "$app/Contents/Resources/"
 cp "$binary" "$app/Contents/MacOS/Deramble"
 strip -x "$app/Contents/MacOS/Deramble"
 
