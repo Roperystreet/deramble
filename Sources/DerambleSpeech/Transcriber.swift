@@ -48,7 +48,7 @@ public actor Transcriber {
         defer { endUse() }
         let manager = try await loadedManager()
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
-        let result = try await manager.transcribe(Self.padded(samples), decoderState: &state, language: .english)
+        let result = try await manager.transcribe(Self.padded(Loudness.prepared(samples)), decoderState: &state, language: .english)
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

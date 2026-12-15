@@ -299,6 +299,9 @@ final class DictationController {
             log.info(
                 """
                 \(Double(samples.count) / 16_000, format: .fixed(precision: 1), privacy: .public) s of audio: \
+                \(recording.microphone, privacy: .public), \
+                loudness \(Loudness.peak(of: samples), format: .fixed(precision: 4), privacy: .public) \
+                over \(Loudness.background(of: samples), format: .fixed(precision: 4), privacy: .public), \
                 microphone started in \(recording.startDelay ?? 0, format: .fixed(precision: 2), privacy: .public) s, \
                 capture \(captured - released, privacy: .public), \
                 speech \(transcribed - captured, privacy: .public), \
