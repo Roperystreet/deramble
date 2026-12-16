@@ -32,8 +32,17 @@ if [[ -z "$identity" ]]; then
   identity="-"
   echo "warning: no Apple Development certificate found. Accessibility access must be granted again after every build." >&2
 fi
-codesign --force --sign "$identity" "$framework"
-codesign --force --sign "$identity" "$app"
+
+# The hardened runtime stops other programs loading code into Deramble and using its permissions.
+entitlements="$(mktemp)"
+trap 'rm -f "$entitlements"' EXIT
+cp Resources/Deramble.entitlements "$entitlements"
+if [[ "$identity" == "-" ]]; then
+  # Without a certificate, macOS can't tell that the app and its own framework belong together.
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$entitlements" >/dev/null
+fi
+codesign --force --options runtime --sign "$identity" "$framework"
+codesign --force --options runtime --entitlements "$entitlements" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built $app ($(du -sh "$app" | cut -f1 | xargs))"
 
