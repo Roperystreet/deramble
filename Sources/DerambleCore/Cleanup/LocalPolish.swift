@@ -24,6 +24,10 @@ public enum LocalPolish {
         // Code and product names often use American spelling, so leave prompts as they are.
         if request.mode != .prompt { text = BritishSpelling.apply(to: text) }
         let before = request.context.textBefore?.trimmingCharacters(in: .whitespaces) ?? ""
+        // Given an unfinished sentence before the cursor, a model sometimes ends that one first: "? My view is…"
+        if let start = text.firstIndex(where: { !",.!?;: ".contains($0) }), request.transcript.first.map({ !",.!?;:".contains($0) }) ?? false {
+            text = String(text[start...])
+        }
         text = withQuestionMarks(text, spoken: request.transcript)
         text = withOriginalSymbols(text, spoken: request.transcript)
         if let first = text.first, before.isEmpty || ".!?\n".contains(before.last!) {

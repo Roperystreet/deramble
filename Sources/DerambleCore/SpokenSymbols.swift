@@ -26,7 +26,7 @@ public enum SpokenSymbols {
         guard text.range(of: #"slash|underscore|hash\s?tag|\bdot\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         else { return text }
         var text = text
-        text = replace(#"\band[\s,]+slash[\s,]+or\b"#, in: text, with: "and/or")
+        text = replace(#"\band[\s,]+slash[\s,]+(?:or|oar|ore|our|all)\b"#, in: text, with: "and/or")
         text = replace(#"([\w-]+)\s+dot\s+(\#(extensions))\b"#, in: text) { "\($0[1]).\($0[2].lowercased())" }
         text = replace(#"(\w+)\s+underscore\s+(\w+)"#, in: text) {
             mention.contains($0[1].lowercased()) ? nil : "\($0[1])_\($0[2])"

@@ -131,6 +131,20 @@ import Testing
     }
 }
 
+@Suite struct LocalPolishTests {
+    private func finish(_ text: String, spoken: String, before: String? = nil) -> String {
+        LocalPolish.finish(
+            text, for: CleanupRequest(
+                transcript: spoken, mode: .chat, context: DictationContext(appName: "", bundleID: "", textBefore: before), vocabulary: []))
+    }
+
+    @Test func dropsPunctuationThatEndsTheSentenceBefore() {
+        #expect(finish("? My view is simple.", spoken: "My view is simple.", before: "What do you think") == "My view is simple.")
+        #expect(finish(", and then we left.", spoken: ", and then we left.", before: "We ate") == ", and then we left.")
+        #expect(finish("", spoken: "Um.") == "")
+    }
+}
+
 @Suite struct SymbolRepairTests {
     @Test func putsBackWhatWasSaid() {
         #expect(LocalPolish.withOriginalSymbols("It's in src/Button.tsx, look.", spoken: "it's in source/button.tsx look") == "It's in source/button.tsx, look.")
