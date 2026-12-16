@@ -21,6 +21,7 @@ final class DictationController {
     private(set) var cleanupProblem: String?
     /// The pill mentions a missing key or a new problem once, not after every dictation.
     private var reportedCleanup: String?
+    private var isMicrophoneWarm = false
     private var isRecording = false
     private var isWaitingForText = false
     /// Utterances are pasted in the order they were spoken, one at a time.
@@ -71,7 +72,12 @@ final class DictationController {
 
     // MARK: - Hold key
 
+    /// The setup window calls this repeatedly, because the two permissions can be granted in either order.
     func startListening() {
+        if !isMicrophoneWarm, Permissions.microphone == .authorized {
+            isMicrophoneWarm = true
+            AudioRecorder.warmUp(microphoneID: settings.microphoneID)
+        }
         guard tap == nil, Permissions.accessibility else { return }
         let tap = HotkeyTap(
             key: settings.holdKey, tapPassthrough: settings.tapPassthrough,

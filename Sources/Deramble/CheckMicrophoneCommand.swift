@@ -7,6 +7,10 @@ enum CheckMicrophoneCommand {
             print("Microphone access is off")
             return
         }
+        if CommandLine.arguments.contains("--warm") {
+            AudioRecorder.warmUp(microphoneID: nil)
+            try await Task.sleep(for: .seconds(2))
+        }
         for attempt in 1...3 {
             let recorder = AudioRecorder(microphoneID: nil) { _ in }
             recorder.start()

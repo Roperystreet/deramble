@@ -37,10 +37,24 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         self.onLevel = onLevel
     }
 
+    /// Setting up a microphone for the first time since launch takes up to 0.7 s, enough to lose the first
+    /// words. Doing it once in advance makes every later start quick. This doesn't record anything.
+    static func warmUp(microphoneID: String?) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let recorder = AudioRecorder(microphoneID: microphoneID) { _ in }
+            try? recorder.prepareSession()
+        }
+    }
+
     func start() {
         requested = ProcessInfo.processInfo.systemUptime
         control.async { [self] in
-            do { try startSession() } catch { failure = error }
+            do {
+                try prepareSession()
+                session.startRunning()
+            } catch {
+                failure = error
+            }
         }
     }
 
@@ -66,7 +80,7 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         control.async { [self] in session.stopRunning() }
     }
 
-    private func startSession() throws {
+    private func prepareSession() throws {
         guard let device = Microphone.device(preferredID: microphoneID) else { throw Failure.noMicrophone }
         microphoneName = device.localizedName
         let input = try AVCaptureDeviceInput(device: device)
@@ -81,7 +95,6 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         guard session.canAddInput(input), session.canAddOutput(output) else { throw Failure.noMicrophone }
         session.addInput(input)
         session.addOutput(output)
-        session.startRunning()
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
