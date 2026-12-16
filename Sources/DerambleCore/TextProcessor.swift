@@ -9,7 +9,7 @@ public enum TextProcessor {
 
     public static func process(_ heard: String, dictionary: PersonalDictionary, snippets: Snippets) -> Result {
         if let expansion = snippets.expansion(for: heard) { return .snippet(expansion) }
-        let corrected = dictionary.apply(to: heard)
+        let corrected = SpokenSymbols.apply(to: dictionary.apply(to: heard))
         // A trigger can contain a word the dictionary had to fix first.
         if let expansion = snippets.expansion(for: corrected) { return .snippet(expansion) }
         return .speech(corrected)

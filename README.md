@@ -77,7 +77,11 @@ The style depends on the app: light punctuation in chat apps, paragraphs in emai
 
 Choose Open Dictionary in the menu to find the files you can edit in any text editor. Changes apply from your next dictation.
 
-`dictionary.json` fixes words the speech model gets wrong. Matching ignores capitals and only replaces whole words. The `vocabulary` list tells the cleanup step how to spell names and terms.
+`dictionary.json` fixes words the speech model gets wrong. Matching ignores capitals and only replaces whole words. Deramble listens out for the words in `vocabulary` and leans towards them when a sound is unclear.
+
+To fill it quickly, open Settings, Words. Paste some messages, choose text files or use your Claude Code chats, and pick from the names and terms it suggests. Everything is read on your Mac, and only the words you approve are kept.
+
+If a name still comes out wrong, add the wrong version to `replacements`.
 
 ```json
 {
@@ -85,6 +89,20 @@ Choose Open Dictionary in the menu to find the files you can edit in any text ed
   "vocabulary": ["GitHub", "Parakeet"]
 }
 ```
+
+### Symbols
+
+Say "slash", "backslash", "underscore" or "hashtag" between or before words, and "dot" before a common ending such as "com" or "md":
+
+| You say | You get |
+|---|---|
+| "Run slash review" | Run /review |
+| "A coat and slash or an umbrella" | A coat and/or an umbrella |
+| "docs slash api slash readme dot md" | docs/api/readme.md |
+
+"Slash prices" and "add a slash" are left as words. This works in every app, including terminals.
+
+### Snippets
 
 `snippets.json` swaps a spoken phrase for longer text. It only works when the phrase is all you say.
 
@@ -111,6 +129,7 @@ Dictionary, snippets and history are stored in `~/Library/Application Support/De
 ./scripts/build-app.sh     # build/Deramble.app
 ./scripts/test.sh          # unit tests
 build/Deramble.app/Contents/MacOS/Deramble --transcribe speech.wav   # speech engine only, 16 kHz mono
+build/Deramble.app/Contents/MacOS/Deramble --suggest-words notes.txt   # lists names and terms found in your writing
 build/Deramble.app/Contents/MacOS/Deramble --check-cleanup evals/public/cases.json   # scores cleanup, add --light or --claude to test those
 ```
 

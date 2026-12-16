@@ -3,7 +3,7 @@ import Foundation
 /// Checks a model's reply before it is allowed anywhere near the user's document.
 public enum Guardrails {
     public enum Rejection: Error, Equatable {
-        case noTextTag, tooLong, tooShort, tooManyNewWords
+        case noTextTag, tooLong, tooShort, tooManyNewWords, lostSymbol
     }
 
     public static func accept(_ reply: String, for transcript: String) throws(Rejection) -> String {
@@ -18,6 +18,11 @@ public enum Guardrails {
         // A couple of words either way says nothing when the dictation is short.
         if Double(written.count) > max(Double(spoken.count) * 1.4, Double(spoken.count) + 2) { throw .tooLong }
         if Double(written.count) < Double(spoken.count) * 0.5, !SpokenCues.mayRetract(transcript) { throw .tooShort }
+
+        // A model can take "run /review" as a slip and drop the command.
+        if !SpokenCues.mayRetract(transcript), LocalPolish.commandCount(in: text) < LocalPolish.commandCount(in: transcript) {
+            throw .lostSymbol
+        }
 
         // Tidying reuses the speaker's words. A reply full of new ones is an answer, not a tidy-up.
         let known = Set(spoken)

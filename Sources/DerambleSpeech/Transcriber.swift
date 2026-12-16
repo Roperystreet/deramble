@@ -12,6 +12,9 @@ public actor Transcriber {
         case failed(String)
     }
 
+    /// Enough to recover most names. Any more and "let that sink in" starts to come out as "sync".
+    private static let vocabularyWeight: Float = 4
+
     private let modelDirectory: URL
     private let idleLimit: Duration
     private let onStatus: @Sendable (Status) -> Void
@@ -42,11 +45,12 @@ public actor Transcriber {
         _ = try await loadedManager()
     }
 
-    /// Transcribes 16 kHz mono samples.
-    public func transcribe(_ samples: [Float]) async throws -> String {
+    /// Transcribes 16 kHz mono samples. When a sound is unclear, the model leans towards words in `vocabulary`.
+    public func transcribe(_ samples: [Float], vocabulary: [String] = []) async throws -> String {
         beginUse()
         defer { endUse() }
         let manager = try await loadedManager()
+        await manager.setCustomVocabulary(vocabulary.map { CustomVocabularyTerm(text: $0, weight: Self.vocabularyWeight) })
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
         let result = try await manager.transcribe(Self.padded(Loudness.prepared(samples)), decoderState: &state, language: .english)
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)

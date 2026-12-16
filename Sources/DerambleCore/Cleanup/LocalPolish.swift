@@ -25,6 +25,7 @@ public enum LocalPolish {
         if request.mode != .prompt { text = BritishSpelling.apply(to: text) }
         let before = request.context.textBefore?.trimmingCharacters(in: .whitespaces) ?? ""
         text = withQuestionMarks(text, spoken: request.transcript)
+        text = withOriginalSymbols(text, spoken: request.transcript)
         if let first = text.first, before.isEmpty || ".!?\n".contains(before.last!) {
             text = first.uppercased() + text.dropFirst()
         }
@@ -65,6 +66,41 @@ extension LocalPolish {
     private static func opening(_ sentence: String) -> String {
         sentence.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.prefix(3).joined(separator: " ")
     }
+}
+
+extension LocalPolish {
+    /// Models like to "improve" paths, so "source/button.tsx" comes back as "src/Button.tsx". This puts back what was said.
+    static func withOriginalSymbols(_ text: String, spoken: String) -> String {
+        let said = symbolRanges(in: spoken).map { String(spoken[$0]) }
+        let written = symbolRanges(in: text)
+        guard said.count == written.count else { return text }
+        var result = text
+        for (range, original) in zip(written, said).reversed() where marks(in: text[range]) == marks(in: original[...]) {
+            result.replaceSubrange(range, with: original)
+        }
+        return result
+    }
+
+    /// How many paths, commands and the like there are, leaving out anything with only dots, such as "a.m.".
+    static func commandCount(in text: String) -> Int {
+        symbolRanges(in: text).count { range in text[range].contains { "/_\\".contains($0) } }
+    }
+
+    /// Paths, commands, file names and the like, without the punctuation around them.
+    private static func symbolRanges(in text: String) -> [Range<String.Index>] {
+        var ranges: [Range<String.Index>] = []
+        var start = text.startIndex
+        while let range = text.range(
+            of: #"(?<![\w/])/?\w[\w-]*(?:[/_\\.]\w[\w-]*)+|(?<![\w/])/\w[\w-]*"#, options: .regularExpression, range: start..<text.endIndex)
+        {
+            // Numbers such as 9.30 and 24/7 are the model's business.
+            if text[range].contains(where: \.isLetter) { ranges.append(range) }
+            start = range.upperBound
+        }
+        return ranges
+    }
+
+    private static func marks(in text: Substring) -> [Character] { text.filter { "/_\\.".contains($0) } .map { $0 } }
 }
 
 enum BritishSpelling {

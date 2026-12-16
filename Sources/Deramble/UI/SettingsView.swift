@@ -13,6 +13,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             CleanupSettings(settings: settings)
                 .tabItem { Label("Cleanup", systemImage: "wand.and.stars") }
+            WordsSettings()
+                .tabItem { Label("Words", systemImage: "text.book.closed") }
             PrivacySettings(settings: settings, deleteHistory: deleteHistory)
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
         }

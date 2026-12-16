@@ -37,6 +37,22 @@ public struct PersonalFiles: Sendable {
         }
     }
 
+    /// Adds words to the dictionary file, keeping everything else in it. Throws if the file has a mistake in it.
+    public mutating func addVocabulary(_ words: [String]) throws {
+        let file = folder.appending(path: Self.dictionaryName)
+        var contents: [String: Any] = [:]
+        if FileManager.default.fileExists(atPath: file.path) {
+            contents = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] ?? [:]
+        }
+        var vocabulary = contents["vocabulary"] as? [String] ?? []
+        var known = Set(vocabulary.map { $0.lowercased() })
+        for word in words where known.insert(word.lowercased()).inserted { vocabulary.append(word) }
+        contents["vocabulary"] = vocabulary
+        let data = try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try data.write(to: file, options: .atomic)
+        reload()
+    }
+
     private mutating func load<Value: Decodable>(_ name: String, missing: Value, current: Value) -> Value {
         let file = folder.appending(path: name)
         guard FileManager.default.fileExists(atPath: file.path) else { return missing }

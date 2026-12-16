@@ -272,13 +272,13 @@ final class DictationController {
                 return
             }
             let captured = ContinuousClock.now
+            files.reload()
             let heard = try await waitForText(samples)
             let transcribed = ContinuousClock.now
             guard !heard.isEmpty else {
                 showMessage("Didn't catch that")
                 return
             }
-            files.reload()
             let around = await context.value
             if settings.cleanup, SpokenCues.isUndo(heard), Paster.cursorFollowsLastPaste {
                 Paster.undoLastPaste()
@@ -384,7 +384,7 @@ final class DictationController {
     private func waitForText(_ samples: [Float]) async throws -> String {
         isWaitingForText = true
         defer { isWaitingForText = false }
-        return try await transcriber.transcribe(samples)
+        return try await transcriber.transcribe(samples, vocabulary: files.dictionary.vocabulary)
     }
 
     // MARK: - Feedback

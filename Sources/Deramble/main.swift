@@ -2,10 +2,10 @@ import AppKit
 
 // `Deramble --transcribe file.wav` runs the speech engine alone, for checking it without the microphone.
 if let flag = CommandLine.arguments.firstIndex(of: "--transcribe"), CommandLine.arguments.count > flag + 1 {
-    let url = URL(filePath: CommandLine.arguments[flag + 1])
+    let arguments = CommandLine.arguments[(flag + 1)...]
     Task.detached {
         do {
-            try await TranscribeCommand.run(url)
+            try await TranscribeCommand.run(arguments)
             exit(0)
         } catch {
             FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
@@ -27,6 +27,14 @@ if let flag = CommandLine.arguments.firstIndex(of: "--check-cleanup"), CommandLi
         exit(0)
     }
     dispatchMain()
+}
+
+// `Deramble --suggest-words notes.txt` lists the words it would suggest. `--suggest-words claude` reads Claude chats.
+if let flag = CommandLine.arguments.firstIndex(of: "--suggest-words"), CommandLine.arguments.count > flag + 1 {
+    let path = CommandLine.arguments[flag + 1]
+    let text = path == "claude" ? WordFinder.claudeChats() : WordFinder.text(in: [URL(filePath: path)])
+    for suggestion in WordFinder.suggestions(from: text) { print("\(suggestion.count)\t\(suggestion.word)") }
+    exit(0)
 }
 
 if CommandLine.arguments.contains("--check-microphone") {

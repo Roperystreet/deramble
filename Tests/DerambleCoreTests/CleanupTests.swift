@@ -29,6 +29,12 @@ import Testing
         #expect(try Guardrails.accept("<text>Wednesday.</text>", for: "Tuesday, no, Wednesday.") == "Wednesday.")
     }
 
+    @Test func rejectsRepliesThatDropACommand() throws {
+        let heard = "You could run /review before you merge it."
+        #expect(throws: Guardrails.Rejection.lostSymbol) { try Guardrails.accept("<text>You could review before you merge it.</text>", for: heard) }
+        #expect(try Guardrails.accept("<text>Meet at 9am.</text>", for: "Meet at 9 a.m.") == "Meet at 9am.")
+    }
+
     @Test func removesEmDashes() throws {
         #expect(try Guardrails.accept("<text>It works — mostly.</text>", for: "It works mostly.") == "It works, mostly.")
     }
@@ -122,6 +128,19 @@ import Testing
     @Test func leavesStatementsAlone() {
         #expect(LocalPolish.withQuestionMarks("It is late. Go home.", spoken: "Is it late? It is late. Go home.") == "It is late. Go home.")
         #expect(LocalPolish.withQuestionMarks("", spoken: "Really?") == "")
+    }
+}
+
+@Suite struct SymbolRepairTests {
+    @Test func putsBackWhatWasSaid() {
+        #expect(LocalPolish.withOriginalSymbols("It's in src/Button.tsx, look.", spoken: "it's in source/button.tsx look") == "It's in source/button.tsx, look.")
+        #expect(LocalPolish.withOriginalSymbols("Run /Review and/or wait.", spoken: "run /review and/or wait") == "Run /review and/or wait.")
+    }
+
+    @Test func leavesEverythingElseAlone() {
+        for text in ["Meet at 9.30, not 24/7.", "It's fine. Really.", "Use a/b here.", ""] {
+            #expect(LocalPolish.withOriginalSymbols(text, spoken: "meet at half nine") == text)
+        }
     }
 }
 

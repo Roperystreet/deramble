@@ -48,13 +48,15 @@ enum CheckCleanupCommand {
         var times: [Duration] = []
         for test in cases {
             let request = CleanupRequest(
-                transcript: SpokenCorrections.apply(to: test.heard), mode: test.mode ?? .prompt,
+                transcript: SpokenCorrections.apply(to: SpokenSymbols.apply(to: test.heard)), mode: test.mode ?? .prompt,
                 context: DictationContext(appName: "Notes", bundleID: "", textBefore: test.before),
                 vocabulary: test.vocabulary ?? [])
             let start = ContinuousClock.now
             let outcome: String
             do {
                 outcome = request.transcript.isEmpty ? "" : try await clean(request)
+            } catch is Guardrails.Rejection {
+                outcome = request.transcript  // What the app pastes
             } catch {
                 outcome = "[\(error)]"
             }

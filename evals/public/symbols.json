@@ -1,0 +1,10 @@
+[
+  {"name": "slash command", "mode": "prompt", "heard": "Slash loop every five minutes and check the deploy.", "include": ["/loop every", "check the deploy"], "exclude": ["slash"]},
+  {"name": "slash command in a sentence", "mode": "chat", "heard": "You could run slash review before you merge it.", "include": ["run /review before you merge it"], "exclude": ["slash"]},
+  {"name": "and slash or", "mode": "email", "heard": "Please bring a passport and slash or a driving licence.", "include": ["and/or a driving licence"], "exclude": ["slash"]},
+  {"name": "path", "mode": "prompt", "heard": "Um, the file is in source slash components slash button dot TSX, have a look.", "include": ["source/components/button.tsx"], "exclude": ["slash", "um"]},
+  {"name": "underscore", "mode": "prompt", "heard": "Rename the column to user underscore id in both tables please.", "include": ["user_id"], "exclude": ["underscore"]},
+  {"name": "twenty four seven", "mode": "chat", "heard": "Their support team is there 24 slash 7, so just ask them.", "include": ["24/7"], "exclude": ["slash"]},
+  {"name": "literal slash", "mode": "email", "heard": "They're going to slash prices again before the end of the month.", "include": ["slash prices"], "exclude": ["/"]},
+  {"name": "literal slash at the end", "mode": "prompt", "heard": "Make sure every address ends with a slash.", "include": ["ends with a slash"], "exclude": ["/"]}
+]
