@@ -2,7 +2,7 @@ import FluidAudio
 import Foundation
 import DerambleCore
 
-/// Runs Parakeet on the Neural Engine. Loads on first use and unloads after a spell of inactivity.
+/// Runs Parakeet Ultra on the Neural Engine. Loads on first use and unloads after a spell of inactivity.
 public actor Transcriber {
     public enum Status: Equatable, Sendable {
         case unloaded
@@ -29,13 +29,13 @@ public actor Transcriber {
         onStatus: @escaping @Sendable (Status) -> Void = { _ in }
     ) {
         // FluidAudio names the final folder itself, so this has to match its name.
-        self.modelDirectory = modelsDirectory.appending(path: "parakeet-tdt-0.6b-v3", directoryHint: .isDirectory)
+        self.modelDirectory = modelsDirectory.appending(path: "parakeet-ultra", directoryHint: .isDirectory)
         self.idleLimit = idleLimit
         self.onStatus = onStatus
     }
 
     public nonisolated var isDownloaded: Bool {
-        AsrModels.modelsExist(at: modelDirectory, version: .v3)
+        AsrModels.modelsExist(at: modelDirectory, version: .ultra)
     }
 
     /// Loads the model if needed, downloading it the first time.
@@ -68,7 +68,7 @@ public actor Transcriber {
         report(.loading)
         let task = Task {
             let alreadyDownloaded = isDownloaded
-            let models = try await AsrModels.downloadAndLoad(to: directory, version: .v3) { progress in
+            let models = try await AsrModels.downloadAndLoad(to: directory, version: .ultra) { progress in
                 if !alreadyDownloaded, case .downloading = progress.phase {
                     report(.downloading(progress.fractionCompleted))
                 }

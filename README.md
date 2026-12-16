@@ -2,7 +2,7 @@
 
 Dictation for the Mac menu bar. Hold a key, speak, let go, and your words appear at the cursor in whatever app you are using.
 
-Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leaves the machine and is never written to disk. A second model on your Mac tidies the text. You can use Claude Haiku instead with your own API key. Unless you choose that, nothing you say is sent anywhere.
+Speech is recognised on your Mac with Parakeet Ultra. Audio never leaves the machine and is never written to disk. A second model on your Mac tidies the text. You can use Claude Haiku instead with your own API key. Unless you choose that, nothing you say is sent anywhere.
 
 **Status:** early. Dictation, a personal dictionary, snippets, history and cleanup are built.
 
@@ -10,7 +10,7 @@ Speech is recognised on your Mac with NVIDIA's Parakeet model. Audio never leave
 
 - A Mac with Apple Silicon, on macOS 14 or later
 - Xcode 26 or later, signed in with an Apple ID (a free one works)
-- About 500 MB of disk space for the speech model
+- About 650 MB of disk space for the speech model
 - For on-device cleanup, another 640 MB for the light model, or 5.2 GB and at least 16 GB of memory for the full one
 
 The Xcode command line tools alone can also build it, but the app comes out larger and macOS forgets its permissions after each build.
@@ -21,7 +21,7 @@ The Xcode command line tools alone can also build it, but the app comes out larg
 2. Run `./scripts/build-app.sh --install`.
 3. Grant the two permissions the app asks for.
 
-The speech model (about 480 MB) downloads from Hugging Face the first time, into `~/Library/Application Support/Deramble/models`.
+The speech model (about 630 MB) downloads from Hugging Face the first time, into `~/Library/Application Support/Deramble/models`.
 
 ## Use
 
@@ -135,4 +135,4 @@ build/Deramble.app/Contents/MacOS/Deramble --check-cleanup evals/public/cases.js
 
 ## Licence
 
-MIT. Speech recognition uses [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0). Cleanup uses [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) with Google's Gemma 4 E4B (Apache 2.0) or [Cleanup 1](https://huggingface.co/spokenly/cleanup-1) by Spokenly (Apache 2.0).
+MIT. Speech recognition uses [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0) and [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml), Moondream's retraining of NVIDIA's Parakeet TDT 0.6B v3 (CC BY 4.0). Cleanup uses [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) with Google's Gemma 4 E4B (Apache 2.0) or [Cleanup 1](https://huggingface.co/spokenly/cleanup-1) by Spokenly (Apache 2.0).
