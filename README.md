@@ -2,6 +2,10 @@
 
 Dictation for the Mac menu bar. Hold a key, speak, let go, and your words appear at the cursor in whatever app you are using.
 
+![Animated demo: one day of dictating on a packed train, in an office with no Wi-Fi, in a noisy café, at home while someone talks, and quietly in bed](docs/demo.gif)
+
+*An animation, sped up, but the typed text is real. Each line was spoken by an AI voice, mixed with that scene's noise and run through Deramble offline on an M1 Pro, with the light cleanup model.*
+
 Speech is recognised on your Mac with Parakeet Ultra. Audio never leaves the machine and is never written to disk. A second model on your Mac tidies the text. You can use Claude Haiku instead with your own API key. Unless you choose that, nothing you say is sent anywhere.
 
 **Status:** early. Dictation, a personal dictionary, snippets, history and cleanup are built.
